@@ -1,0 +1,9 @@
+{
+  "origen": "Rosario centro",
+  "terminal": "TERM_01",
+  "turno_inicio": "2026-11-28T14:00:00-03:00",
+  "turno_fin": "2026-11-28T16:00:00-03:00",
+  "margen_demora_min": 30,
+  "hora_salida_probada": "2026-11-28T12:45:00-03:00",
+  "tiempo_viaje_min_opcional": 90
+}
