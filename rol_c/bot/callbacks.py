@@ -7,7 +7,7 @@ from telegram.ext import ContextTypes
 
 from . import textos
 from .catalogo import TERMINALES_DATA
-from .clientes import avisar_terminal, consultar_motor
+from .clientes import MotorNoDisponible, avisar_terminal, consultar_motor
 
 IMG = Path(__file__).resolve().parent.parent / "seed" / "img"
 
@@ -47,7 +47,11 @@ async def callback_hora(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ini, fin = ud["turno"]
     lat, lon = ud["ultima_ubicacion"]
     terminal = ud["terminal_plan"]
-    plan = await consultar_motor(lat, lon, terminal, ini, fin, hora_probada=hora)
+    try:
+        plan = await consultar_motor(lat, lon, terminal, ini, fin, hora_probada=hora)
+    except MotorNoDisponible:
+        await q.message.reply_text(textos.SIN_MOTOR)
+        return
     # el motor puede devolver otra sugerencia: mostramos la hora que probó el chofer
     ud["plan"] = {**plan, "hora_sugerida_salida": hora}
     await q.message.reply_text(

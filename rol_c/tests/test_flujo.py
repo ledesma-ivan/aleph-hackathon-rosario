@@ -6,6 +6,8 @@ import tempfile
 from pathlib import Path
 
 os.environ["MODO_DEMO"] = "1"
+os.environ["MOTOR_REAL"] = "0"  # el .env no debe cambiar la prueba
+os.environ["TURNO_PRUEBA"] = ""
 os.environ["MAPA_URL"] = "http://127.0.0.1:9"  # mapa apagado
 
 from telegram import CallbackQuery, Chat, Location, Message, MessageEntity, Update, User
@@ -76,6 +78,14 @@ async def main():
     assert "Ubicación actualizada" in await manda(loc=Location(-60.9, -33.0))
     clientes.SEED = seed_real
     assert original is clientes.json.dumps
+    # motor real caído: avisa y no muestra ningún ejemplo
+    os.environ.update(MOTOR_REAL="1", MOTOR_URL="http://127.0.0.1:9")
+    await manda("/start")
+    await manda(textos.BTN_EJEMPLO)
+    await manda(list(TERMINALES)[0])
+    salida = await manda(list(franjas())[0])
+    assert textos.SIN_MOTOR in salida and "Turno" not in salida
+    os.environ["MOTOR_REAL"] = "0"
     await manda("/start")
     assert textos.NO_ENTENDI in await manda("hola")
     assert textos.CANCELADO in await manda(textos.BTN_CANCELAR)

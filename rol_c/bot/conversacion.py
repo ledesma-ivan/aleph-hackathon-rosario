@@ -6,7 +6,7 @@ from telegram.ext import (CommandHandler, ContextTypes, ConversationHandler,
 from . import textos
 from .callbacks import enviar_parada
 from .catalogo import TERMINALES, TERMINALES_DATA, franjas
-from .clientes import avisar_terminal, consultar_motor
+from .clientes import MotorNoDisponible, avisar_terminal, consultar_motor
 
 UBICACION, TERMINAL, TURNO = range(3)
 
@@ -63,7 +63,12 @@ async def elegir_turno(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
     lat, lon = context.user_data["ultima_ubicacion"]
     terminal = context.user_data["terminal"]
     await update.message.reply_text(textos.CALCULANDO, reply_markup=textos.MENU)
-    plan = await consultar_motor(lat, lon, terminal, ini, fin)
+    try:
+        plan = await consultar_motor(lat, lon, terminal, ini, fin)
+    except MotorNoDisponible:
+        context.user_data.pop("plan", None)  # que no quede el viaje anterior
+        await update.message.reply_text(textos.SIN_MOTOR, reply_markup=textos.MENU)
+        return ConversationHandler.END
     context.user_data.update(plan=plan, turno=turno, terminal_plan=terminal)
     await avisar_terminal(terminal, plan)
     await update.message.reply_text(

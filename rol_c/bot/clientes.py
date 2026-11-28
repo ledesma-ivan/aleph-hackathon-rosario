@@ -15,6 +15,10 @@ TIMEOUT_MOTOR = httpx.Timeout(25.0)  # el motor consulta OSRM (hasta 20 s)
 MINUTOS_ANILLO_A_TERMINAL = 40  # solo para los datos de ejemplo
 
 
+class MotorNoDisponible(Exception):
+    """El cálculo real falló: se avisa al chofer, no se reemplaza por un ejemplo."""
+
+
 def _modo_demo() -> bool:
     return os.getenv("MODO_DEMO", "1") == "1"
 
@@ -45,6 +49,7 @@ def _mock_motor(terminal: str, turno_ini: str, turno_fin: str, hora_probada: str
     else:
         estado, motivo = "EN_VENTANA", plan["motivo_alerta"]
     plan.update(
+        es_ejemplo=True,
         estado_stop=estado, motivo_alerta=motivo,
         hora_sugerida_salida=salida.isoformat(), hora_cruce_anillo_30km=cruce.isoformat(),
         rango_llegada={"desde": (llegada - timedelta(minutes=10)).isoformat(),
@@ -105,7 +110,8 @@ async def consultar_motor(lat, lon, terminal, turno_ini, turno_fin,
             return await _pedir_salida(lat, lon, terminal, turno_ini, turno_fin,
                                        margen, hora_probada)
         except Exception as e:  # timeout, 422, JSON roto…
-            log.warning("Motor caído, uso datos de ejemplo: %s", e)
+            log.warning("Motor caído: %s", e)
+            raise MotorNoDisponible from e
     return _mock_motor(terminal, turno_ini, turno_fin, hora_probada)
 
 

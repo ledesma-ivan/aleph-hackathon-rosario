@@ -25,6 +25,9 @@ PIDE_TURNO = "🕐 ¿Qué franja te dio STOP?"
 CALCULANDO = "⏳ Calculando…"
 NO_ENTENDI = "Tocá uno de los botones de abajo 👇"
 CANCELADO = "Listo, cancelado. 👇"
+SIN_MOTOR = ("⚠️ No pude calcular tu viaje: el servicio no responde.\n"
+             "No te muestro datos inventados. Probá de nuevo en un momento.")
+EJEMPLO_AVISO = "🧪 DATOS DE EJEMPLO, no son de tu viaje"
 SIN_PLAN = "Primero tocá 🚚 Nueva bajada."
 SIN_PARADA = "🅿️ Para este viaje todavía no tengo parada segura (SIN DATOS)."
 ERROR = "😅 Algo falló, probá de nuevo con /start"
@@ -52,6 +55,8 @@ def resumen(p: dict, nombre_terminal: str, ini: str, fin: str) -> str:
         f"{hhmm(rl.get('desde'))}–{hhmm(rl.get('hasta'))}",
         f"🛡️ {ruta}: {dur_txt} · riesgo {p.get('riesgo_boquilleo') or nivel(score)}",
     ]
+    if p.get("es_ejemplo"):
+        lineas.insert(0, EJEMPLO_AVISO)
     if p.get("motivo_alerta"):
         lineas.append(f"⚠️ {p['motivo_alerta']}")
     return "\n".join(lineas)
