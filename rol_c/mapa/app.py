@@ -108,8 +108,8 @@ def cambiar_activa(t: str, datos: dict | None = Body(None)):
         raise HTTPException(404, "Terminal desconocida")
     datos = datos or {}
     _activa.update(terminal=t, version=_activa["version"] + 1,
-                   ruta=datos.get("ruta"), cruce=datos.get("cruce"),
-                   desde=datos.get("desde"))
+                   **{campo: datos.get(campo) for campo in
+                      ("ruta", "cruce", "consulta", "salida", "llegada", "ejemplo", "fallida", "desde")})
     return _activa
 
 

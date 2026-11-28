@@ -87,7 +87,8 @@ function marcador(lat, lon, texto, color){
 }
 
 // Solo se dibuja la ruta que calculó el motor para la consulta del bot
-async function mostrar(t, real){
+async function mostrar(t, activa){
+  const real = activa?.ruta ? activa : null;
   terminal = t;
   capaRuta.clearLayers();
   marcarBoton(null);
@@ -95,9 +96,18 @@ async function mostrar(t, real){
   const anillo = L.circle([term.lat, term.lon], {radius:30000, color:'#14532d', weight:3, dashArray:'10 10', fill:false}).addTo(capaRuta);
   marcador(term.lat, term.lon, `🏭 ${term.nombre}`, '#f5b301');
   const c = $('comparacion');
+  if (activa?.fallida){
+    c.replaceChildren(el('h2', 'Motor no disponible'), el('div', 'Consulta ' + activa.consulta));
+    return;
+  }
   c.replaceChildren(el('h2', `Hacia ${term.nombre}`));
+  if (activa?.consulta){
+    const hora = iso => iso?.slice(11, 16) || '—';
+    c.append(el('div', 'Consulta ' + activa.consulta + (activa.ejemplo ? ' · Simulada' : ' · Motor real')),
+             el('div', `Salida ${hora(activa.salida)} · Cruce estimado ${hora(activa.cruce)} · Llegada ${hora(activa.llegada?.desde)}–${hora(activa.llegada?.hasta)}`));
+  }
   if (!real){
-    c.append(el('div', 'Tocá una localidad para ver su ruta, o consultá desde el bot.'));
+    if (!activa?.consulta) c.append(el('div', 'Tocá una localidad para ver su ruta, o consultá desde el bot.'));
     map.fitBounds(vistaGeneral, {padding:[40,40]});
     return;
   }
@@ -106,7 +116,6 @@ async function mostrar(t, real){
   const x = real.ruta.properties || {};
   if (real.desde) c.append(el('div', `📍 Desde ${real.desde}`));
   c.append(el('div', `🛣️ ${x.distancia_km} km · ${duracion(x.duracion_min)} (estimado en auto)`));
-  if (real.cruce) c.append(el('div', `🕐 Cruce estimado del anillo: ${real.cruce.slice(11, 16)}`));
   c.append(el('div', '⚠️ Riesgo: SIN DATOS'));
 }
 
@@ -165,8 +174,8 @@ async function seguirBot(){
   try{
     const a = await (await fetch('/api/activa')).json();
     if (a.version !== version){
-      const t = version === -1 ? (new URLSearchParams(location.search).get('t') || a.terminal) : a.terminal;
-      await mostrar(t, a.ruta && t === a.terminal ? a : null);
+      const t = !a.consulta && version === -1 ? (new URLSearchParams(location.search).get('t') || a.terminal) : a.terminal;
+      await mostrar(t, t === a.terminal ? a : null);
       version = a.version;
     }
   }catch(e){ console.warn(e); }

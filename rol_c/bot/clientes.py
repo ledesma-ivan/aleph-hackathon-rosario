@@ -3,7 +3,8 @@ import json
 import logging
 import os
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 from pathlib import Path
 
 import httpx
@@ -131,13 +132,19 @@ async def consultar_motor(lat, lon, terminal, turno_ini, turno_fin,
     return _mock_motor(terminal, turno_ini, turno_fin, hora_probada)
 
 
-async def avisar_terminal(terminal: str, plan: dict) -> None:
-    """Le dice al mapa qué terminal mostrar y, si el motor la calculó, qué ruta."""
-    await _post(f"{_url('MAPA_URL', 'http://127.0.0.1:8000')}/api/activa",
-                params={"t": terminal},
-                json={"ruta": plan.get("ruta_geojson"),
-                      "cruce": plan.get("hora_cruce_anillo_30km"),
-                      "desde": plan.get("desde")})
+async def avisar_terminal(terminal: str, plan: dict | None) -> str:
+    """Le dice al mapa qué consulta mostrar (o que falló) y devuelve su código."""
+    hora = datetime.now(timezone(timedelta(hours=-3))).strftime("%H:%M:%S")
+    consulta = f"{hora} · {uuid4().hex[:8]}"
+    datos = plan or {}
+    confirmado = await _post(
+        f"{_url('MAPA_URL', 'http://127.0.0.1:8000')}/api/activa", params={"t": terminal},
+        json={"consulta": consulta, "fallida": plan is None, "ejemplo": bool(datos.get("es_ejemplo")),
+              "ruta": datos.get("ruta_geojson"), "salida": datos.get("hora_sugerida_salida"),
+              "cruce": datos.get("hora_cruce_anillo_30km"), "llegada": datos.get("rango_llegada"),
+              "desde": datos.get("desde")})
+    aviso = f"Consulta {consulta}"
+    return aviso if confirmado else aviso + " · El mapa no confirmó la actualización."
 
 
 async def enviar_reporte(lat, lon, tipo, user_id, origen="telegram") -> bool:

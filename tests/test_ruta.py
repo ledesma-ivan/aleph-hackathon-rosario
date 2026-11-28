@@ -121,6 +121,18 @@ class TestRuta(unittest.TestCase):
         self.assertIsNone(r["hora_cruce_anillo_30km"])
         self.assertIn("falta la hora de cruce", r["motivo_alerta"])
 
+    def test_probar_la_sugerida_con_duracion_fraccionaria_llega_justo_al_inicio(self):
+        # OSRM devuelve segundos con decimales (caso real: 9642,6 s Rafaela -> COFCO PGSM)
+        def osrm_fraccion(origen, destino):
+            return {"duracion_s": 9_642.6, "distancia_m": 223_900, "geometria": GEOMETRIA}
+
+        sugerida = calcular_salida(entrada(), obtener_ruta=osrm_fraccion)["hora_sugerida_salida"]
+        r = calcular_salida(entrada(hora_salida_probada=sugerida), obtener_ruta=osrm_fraccion)
+        self.assertEqual(r["rango_llegada"]["desde"], "2026-11-28T14:00:00-03:00")
+        self.assertEqual(r["estado_stop"], "EN_VENTANA")
+        self.assertIsNone(r["motivo_alerta"])
+        self.assertEqual(r["tiempo_viaje_min"], 161)
+
 
 if __name__ == "__main__":
     unittest.main()

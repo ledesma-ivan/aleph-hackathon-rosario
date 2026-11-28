@@ -87,13 +87,14 @@ async def elegir_turno(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
             plan.update(hora_sugerida_salida=momento.isoformat(), salida_pasada=True)
     except MotorNoDisponible:
         context.user_data.pop("plan", None)  # que no quede el viaje anterior
-        await update.message.reply_text(textos.SIN_MOTOR, reply_markup=textos.MENU)
+        aviso = await avisar_terminal(terminal, None)
+        await update.message.reply_text(textos.SIN_MOTOR + "\n" + aviso, reply_markup=textos.MENU)
         return ConversationHandler.END
     plan["desde"] = context.user_data.get("desde")
     context.user_data.update(plan=plan, turno=turno, terminal_plan=terminal)
-    await avisar_terminal(terminal, plan)
+    aviso = await avisar_terminal(terminal, plan)
     await update.message.reply_text(
-        textos.resumen(plan, TERMINALES_DATA[terminal]["nombre"], ini, fin),
+        textos.resumen(plan, TERMINALES_DATA[terminal]["nombre"], ini, fin) + "\n" + aviso,
         reply_markup=textos.botones_plan(plan))
     await enviar_parada(update.message, plan)
     return ConversationHandler.END
