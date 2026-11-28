@@ -45,6 +45,14 @@ NO_REPORTADO = "Listo, no envié nada. 👇"
 ERROR = "😅 Algo falló, probá de nuevo con /start"
 
 
+def _riesgo(p: dict, score) -> str:
+    """Traduce los códigos internos del motor a palabras para el chofer."""
+    valor = p.get('riesgo_boquilleo')
+    textos = {'CON_ANTECEDENTES': 'sin calcular (hay robos publicados en la zona)',
+              'SIN_DATOS': 'SIN DATOS'}
+    return textos.get(valor, valor) if valor else nivel(score)
+
+
 def nivel(score) -> str:
     if score is None:
         return "SIN DATOS"
@@ -65,7 +73,7 @@ def resumen(p: dict, nombre_terminal: str, ini: str, fin: str) -> str:
         f"{estado} · Turno {hhmm(ini)}–{hhmm(fin)} · {nombre_terminal}",
         f"🕐 Salí {dia_hora(p.get('hora_sugerida_salida'))}{cruce} → llegás "
         f"{hhmm(rl.get('desde'))}–{hhmm(rl.get('hasta'))}",
-        f"🛡️ {ruta}: {dur_txt} · riesgo {p.get('riesgo_boquilleo') or nivel(score)}",
+        f"🛡️ {ruta}: {dur_txt} · riesgo {_riesgo(p, score)}",
     ]
     if p.get("salida_pasada"):
         lineas.insert(1, SALIDA_PASADA)
