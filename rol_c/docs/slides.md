@@ -50,7 +50,7 @@ Autopista Rosario–Santa Fe, Pueblo Andino · 29/08/2026
 - El tiempo es de **auto**, no de camión.
 - Solo **COFCO PGSM**.
 - El convoy es **simulado**.
-- Los reportes y avisos se pierden al reiniciar.
+- Los avisos de salida se pierden al reiniciar el bot (los reportes quedan guardados).
 
 ---
 

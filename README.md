@@ -8,11 +8,18 @@ Asistente en Telegram conectado a un mapa web en tiempo real para transportistas
 
 Aunque STOP 5.0 asigna turno horario y controla el ingreso en un radio de 30 km, prohibiendo entrar más de dos horas antes, el chofer todavía tiene que decidir cuándo salir desde su localidad según el clima y el tránsito. También necesita saber si en su recorrido hubo robos de carga (boquilleo), un problema que genera pérdidas de cereal y demoras.
 
-## Cómo funciona el copiloto previsto
+## Qué hace hoy
 
-- **Cálculo de salida y margen STOP 5.0.** El chofer ingresa origen, terminal y turno STOP. Con la ruta de OSRM y los datos de clima y luz solar de Open-Meteo, el copiloto estima cuándo conviene salir y avisa si cruzaría el anillo demasiado temprano o llegaría tarde a la terminal.
-- **Mapa de riesgo de boquilleo.** Combina antecedentes publicados en prensa entre 2023 y 2026 con las condiciones de luz y clima previstas para el viaje. Si el chofer viene adelantado, sugiere puntos de espera seguros.
-- **Alertas colaborativas en un toque.** Si un chofer detecta un corte, una zona oscura o un ataque, puede reportarlo desde Telegram para que los camiones que vienen atrás vean el aviso en el mapa.
+- **Cálculo de salida y margen STOP 5.0.** El chofer elige origen, terminal y turno STOP en Telegram. Con la ruta de OSRM, el copiloto calcula cuándo salir, el cruce del anillo de 30 km y la llegada, y avisa si cruzaría el anillo demasiado temprano o llegaría tarde.
+- **Antecedentes de boquilleo.** Muestra los robos publicados en prensa (2023-2026) por los que pasa la ruta, con fecha y fuente.
+- **Alertas colaborativas.** El chofer reporta un ataque desde Telegram en dos toques y el aviso aparece en el mapa en vivo, guardado en SQLite y marcado como sin verificar.
+
+## Próximos pasos (todavía no implementados)
+
+- Clima, luz solar y tránsito (Open-Meteo) en el cálculo de salida.
+- Riesgo de boquilleo por tramo y hora: hoy hay 3 hechos publicados, insuficientes para estimarlo.
+- Puntos de espera seguros verificados y tiempos reales de camión.
+- Más terminales además de COFCO PGSM.
 
 ## Probar el backend
 
