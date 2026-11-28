@@ -91,7 +91,13 @@ function dibujarRuta(geojson, contorno){
   }).addTo(capaRuta);
 }
 
-async function mostrar(t, real){
+async function mostrar(t, activa){
+  const real = activa?.ruta ? activa : null;
+  if (activa?.fallida){
+    capaRuta.clearLayers();
+    $('comparacion').replaceChildren(el('h2', 'Motor no disponible'), el('div', 'Consulta ' + activa.consulta));
+    return;
+  }
   const p = await (await fetch(`/api/rutas/${t}`)).json();
   terminal = t;
   capaRuta.clearLayers();
@@ -115,12 +121,16 @@ async function mostrar(t, real){
 
   const c = $('comparacion');
   c.replaceChildren(el('h2', `Hacia ${term.nombre}`));
+  if (activa?.consulta){
+    const hora = iso => iso?.slice(11, 16) || '—';
+    c.append(el('div', 'Consulta ' + activa.consulta + (activa.ejemplo ? ' · Simulada' : ' · Motor real')),
+             el('div', `Salida ${hora(activa.salida)} · Cruce estimado ${hora(activa.cruce)} · Llegada ${hora(activa.llegada?.desde)}–${hora(activa.llegada?.hasta)}`));
+  }
   if (r.directa) c.append(el('div', `⚡ Directa (borde gris): ${r.directa.tiempo_min} min · riesgo ${r.directa.riesgo}`));
   if (r.segura)  c.append(el('div', `🛡️ Segura (borde negro): ${r.segura.tiempo_min} min · riesgo ${r.segura.riesgo}`));
   if (real){
     const x = real.ruta.properties || {};
     c.append(el('div', `🛣️ Ruta (azul): ${x.distancia_km} km · ${x.duracion_min} min en auto`));
-    if (real.cruce) c.append(el('div', `🕐 Cruce estimado del anillo: ${real.cruce.slice(11, 16)}`));
     c.append(el('div', '⚠️ Riesgo: SIN DATOS'));
   }
   for (const b of $('botones').children) b.classList.toggle('activa', b.dataset.t === t);
@@ -131,8 +141,8 @@ async function seguirBot(){
   try{
     const a = await (await fetch('/api/activa')).json();
     if (a.version !== version){
-      const t = version === -1 ? (new URLSearchParams(location.search).get('t') || a.terminal) : a.terminal;
-      await mostrar(t, a.ruta && t === a.terminal ? a : null);
+      const t = !a.consulta && version === -1 ? (new URLSearchParams(location.search).get('t') || a.terminal) : a.terminal;
+      await mostrar(t, t === a.terminal ? a : null);
       version = a.version;
     }
   }catch(e){ console.warn(e); }

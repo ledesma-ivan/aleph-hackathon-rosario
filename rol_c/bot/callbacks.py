@@ -50,14 +50,15 @@ async def callback_hora(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         plan = await consultar_motor(lat, lon, terminal, ini, fin, hora_probada=hora)
     except MotorNoDisponible:
-        await q.message.reply_text(textos.SIN_MOTOR)
+        aviso = await avisar_terminal(terminal, None)
+        await q.message.reply_text(textos.SIN_MOTOR + "\n" + aviso)
         return
     # el motor puede devolver otra sugerencia: mostramos la hora que probó el chofer
     ud["plan"] = {**plan, "hora_sugerida_salida": hora}
+    aviso = await avisar_terminal(terminal, ud["plan"])
     await q.message.reply_text(
-        textos.resumen(ud["plan"], TERMINALES_DATA[terminal]["nombre"], ini, fin),
+        textos.resumen(ud["plan"], TERMINALES_DATA[terminal]["nombre"], ini, fin) + "\n" + aviso,
         reply_markup=textos.botones_plan(ud["plan"]))
-    await avisar_terminal(terminal, ud["plan"])
 
 
 async def callback_convoy(update: Update, context: ContextTypes.DEFAULT_TYPE):
