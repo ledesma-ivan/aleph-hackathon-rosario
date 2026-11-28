@@ -1,12 +1,16 @@
-"""Rol B - Hora de salida (primera integración, tiempo de viaje manual).
+"""Rol B - Hora de salida.
 
 Entrada (dict, nombres del contrato con Front):
-    origen                     str | [lat, lon]   (no se usa todavía)
-    terminal                   str  ID del catálogo compartido (no se usa todavía)
+    origen                     str | [lat, lon]   nombre conocido (p. ej. "Rafaela") o coordenadas
+    terminal                   str  ID del catálogo compartido (rol_b.ruta.TERMINALES)
     turno_inicio, turno_fin    ISO 8601 con zona horaria, p. ej. "2026-11-28T14:00:00-03:00"
     margen_demora_min          int >= 0
     hora_salida_probada        null | ISO 8601 con zona horaria
-    tiempo_viaje_min_opcional  int > 0 (obligatorio en esta entrega, no hay OSRM aún)
+    tiempo_viaje_min_opcional  null | int > 0. Si viene, tiene prioridad sobre OSRM y sirve de
+                               respaldo si OSRM falla. Si no viene, el tiempo sale de OSRM.
+
+Ruta: si el origen tiene coordenadas, se pide la ruta a OSRM (perfil automóvil del servidor
+público; un camión puede tardar más) y se devuelve en ruta_geojson como Feature LineString.
 
 Supuestos (PENDIENTES DE CONFIRMAR con Rol C):
     - Llegada = salida + tiempo de viaje. Rango de llegada = [llegada, llegada + margen].
@@ -19,8 +23,12 @@ Supuestos (PENDIENTES DE CONFIRMAR con Rol C):
 from __future__ import annotations
 
 import json
+import math
 import sys
 from datetime import datetime, timedelta
+
+from .anillo import fraccion_entrada_anillo
+from .ruta import RutaNoDisponible, coordenadas_terminal, obtener_ruta_osrm, resolver_origen
 
 SIN_EVALUAR = "SIN_EVALUAR"  # va en motivo_alerta, NO en estado_stop (pendiente de acordar)
 
@@ -57,7 +65,20 @@ def _alerta_llegada(desde: datetime, hasta: datetime, inicio: datetime, fin: dat
     return None
 
 
-def calcular_salida(entrada: dict) -> dict:
+def _feature_ruta(ruta: dict) -> dict:
+    return {
+        "type": "Feature",
+        "geometry": ruta["geometria"],
+        "properties": {
+            "fuente": "OSRM",
+            "perfil": "automóvil",
+            "distancia_km": round(ruta["distancia_m"] / 1000, 1),
+            "duracion_min": math.ceil(ruta["duracion_s"] / 60),
+        },
+    }
+
+
+def calcular_salida(entrada: dict, obtener_ruta=obtener_ruta_osrm) -> dict:
     inicio = _parse_dt(entrada.get("turno_inicio"), "turno_inicio")
     fin = _parse_dt(entrada.get("turno_fin"), "turno_fin")
     if fin <= inicio:
@@ -66,18 +87,52 @@ def calcular_salida(entrada: dict) -> dict:
             "(si cruza medianoche, turno_fin lleva la fecha del día siguiente)"
         )
     margen = _parse_min(entrada.get("margen_demora_min", 0), "margen_demora_min", 0)
-    if entrada.get("tiempo_viaje_min_opcional") is None:
-        raise ValueError("tiempo_viaje_min_opcional es obligatorio en esta entrega (todavía no hay OSRM)")
-    viaje = _parse_min(entrada["tiempo_viaje_min_opcional"], "tiempo_viaje_min_opcional", 1)
+    manual_raw = entrada.get("tiempo_viaje_min_opcional")
+    manual = None if manual_raw is None else _parse_min(manual_raw, "tiempo_viaje_min_opcional", 1)
 
     probada_raw = entrada.get("hora_salida_probada")
     probada = None if probada_raw is None else _parse_dt(probada_raw, "hora_salida_probada")
+
+    destino = coordenadas_terminal(entrada.get("terminal"))
+    origen = resolver_origen(entrada.get("origen"))
+    ruta = None
+    avisos_ruta = []
+    if origen is None:
+        if manual is None:
+            raise ValueError(
+                f"origen: {entrada.get('origen')!r} no tiene coordenadas conocidas; "
+                "enviar [lat, lon] o tiempo_viaje_min_opcional"
+            )
+        avisos_ruta.append("Ruta no calculada: el origen no tiene coordenadas; se usa el tiempo manual")
+    else:
+        try:
+            ruta = obtener_ruta(origen, destino)
+        except RutaNoDisponible as error:
+            if manual is None:
+                raise
+            avisos_ruta.append(f"Ruta no disponible ({error}); se usa el tiempo manual")
+    viaje = manual if manual is not None else math.ceil(ruta["duracion_s"] / 60)
 
     t_viaje = timedelta(minutes=viaje)
     t_margen = timedelta(minutes=margen)
     sugerida = inicio - t_viaje
 
-    alertas = [f"{SIN_EVALUAR}: falta la hora de cruce del anillo de 30 km"]
+    salida_eval = probada if probada is not None else sugerida
+    desde = salida_eval + t_viaje
+    hasta = desde + t_margen
+
+    # Cruce del anillo: misma salida que rango_llegada, proporción del recorrido sobre la geometría.
+    cruce = None
+    if ruta is not None:
+        centro = (destino[1], destino[0])  # (lon, lat) del muelle
+        fraccion = fraccion_entrada_anillo(ruta["geometria"]["coordinates"], centro)
+        if fraccion is not None:
+            cruce = salida_eval + t_viaje * fraccion
+
+    if cruce is None:
+        alertas = [f"{SIN_EVALUAR}: falta la hora de cruce del anillo de 30 km"]
+    else:
+        alertas = [f"{SIN_EVALUAR}: falta acordar la regla de STOP para emitir el estado"]
     ventana_min = int((fin - inicio).total_seconds() // 60)
     if margen > ventana_min:
         alertas.append(
@@ -85,26 +140,23 @@ def calcular_salida(entrada: dict) -> dict:
             "el rango completo de llegada no entra en la franja"
         )
 
-    salida_eval = probada if probada is not None else sugerida
-    desde = salida_eval + t_viaje
-    hasta = desde + t_margen
-
     if probada is None:
         alertas.append("No se indicó hora_salida_probada")
     else:
         motivo = _alerta_llegada(desde, hasta, inicio, fin)
         if motivo:
             alertas.append(motivo)
+    alertas.extend(avisos_ruta)
 
     return {
         "tiempo_viaje_min": viaje,
         "hora_sugerida_salida": _iso(sugerida),
-        "hora_cruce_anillo_30km": None,  # después de la integración (falta acordar centro/geometría)
+        "hora_cruce_anillo_30km": _iso(cruce) if cruce else None,
         "rango_llegada": {"desde": _iso(desde), "hasta": _iso(hasta)},
         "estado_stop": None,
         "motivo_alerta": " | ".join(alertas),
         "parada_segura": None,  # después de la integración
-        "ruta_geojson": None,  # después de la integración (OSRM)
+        "ruta_geojson": _feature_ruta(ruta) if ruta else None,
         "riesgo_boquilleo": None,  # Rol A
         "puntos_riesgo_ruta": None,  # Rol A
     }
@@ -118,7 +170,7 @@ def main(argv: list[str]) -> int:
         entrada = json.load(f)
     try:
         salida = calcular_salida(entrada)
-    except ValueError as e:
+    except (ValueError, RutaNoDisponible) as e:
         print(json.dumps({"error": str(e)}, ensure_ascii=False, indent=2))
         return 1
     print(json.dumps(salida, ensure_ascii=False, indent=2))

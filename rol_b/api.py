@@ -3,6 +3,7 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from .ruta import RutaNoDisponible
 from .salida import calcular_salida
 
 router = APIRouter(tags=["Rol B - hora de salida"])
@@ -24,3 +25,5 @@ def salida(entrada: EntradaSalida):
         return calcular_salida(entrada.model_dump())
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
+    except RutaNoDisponible as error:
+        raise HTTPException(502, f"{error}; reintentar o enviar tiempo_viaje_min_opcional") from error
