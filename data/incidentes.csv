@@ -1,0 +1,4 @@
+id,fecha_hecho,fecha_publicacion,corredor,localidad,precision_geografica,hora_hecho,faltante_kg,fuente_url
+AND-20260829-01,2026-08-29,2026-08-31,Autopista Rosario–Santa Fe,Pueblo Andino,localidad,,5360,https://sl24.com.ar/a-dias-del-caso-del-camionero-que-mato-a-un-ladron-otro-ataque-en-la-autopista-termino-con-mas-de-5-toneladas-de-cereal-robadas/
+SL-20240423-01,2024-04-23,2024-04-24,,San Lorenzo,localidad,,,https://www.santafe.gob.ar/noticias/noticia/280146/
+ROS-20231030-01,2023-10-30,2023-10-30,Avenida de Circunvalación,Rosario,corredor,,,https://www.rosario3.com/policiales/Nuevo-ataque-de-boquilleros-en-Circunvalacion-y-Uriburu-20231030-0071.html
