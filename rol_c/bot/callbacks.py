@@ -1,4 +1,5 @@
 """Botones del resultado: rutas, probar otra hora, convoy y parada segura."""
+import os
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -6,7 +7,7 @@ from telegram import Update
 from telegram.ext import ContextTypes
 
 from . import textos
-from .catalogo import TERMINALES_DATA
+from .catalogo import TERMINALES_DATA, ahora, dia_hora
 from .clientes import MotorNoDisponible, avisar_terminal, consultar_motor
 
 IMG = Path(__file__).resolve().parent.parent / "seed" / "img"
@@ -47,17 +48,53 @@ async def callback_hora(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ini, fin = ud["turno"]
     lat, lon = ud["ultima_ubicacion"]
     terminal = ud["terminal_plan"]
+    if datetime.fromisoformat(hora) < ahora():
+        await q.message.reply_text(textos.YA_SALIO)
+        return
     try:
         plan = await consultar_motor(lat, lon, terminal, ini, fin, hora_probada=hora)
     except MotorNoDisponible:
         await q.message.reply_text(textos.SIN_MOTOR)
         return
     # el motor puede devolver otra sugerencia: mostramos la hora que probó el chofer
-    ud["plan"] = {**plan, "hora_sugerida_salida": hora}
+    ud["plan"] = {**plan, "hora_sugerida_salida": hora, "salida_pasada": False,
+                  "desde": ud["plan"].get("desde")}
     await q.message.reply_text(
         textos.resumen(ud["plan"], TERMINALES_DATA[terminal]["nombre"], ini, fin),
         reply_markup=textos.botones_plan(ud["plan"]))
     await avisar_terminal(terminal, ud["plan"])
+
+
+async def _avisar_salida(context: ContextTypes.DEFAULT_TYPE):
+    await context.bot.send_message(context.job.chat_id, context.job.data)
+
+
+async def callback_avisar(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    ud = context.user_data
+    salida = (ud.get("plan") or {}).get("hora_sugerida_salida")
+    if not salida:
+        await q.message.reply_text(textos.SIN_PLAN)
+        return
+    cuando = datetime.fromisoformat(salida)
+    if cuando <= ahora():
+        await q.message.reply_text(textos.YA_SALIO)
+        return
+    chat = q.message.chat.id
+    nombre = f"salida:{chat}"
+    for job in context.job_queue.get_jobs_by_name(nombre):  # un solo aviso por chat
+        job.schedule_removal()
+    terminal = TERMINALES_DATA[ud["terminal_plan"]]["nombre"]
+    aviso = f"🔔 ES HORA DE SALIR a {terminal} (salida {dia_hora(salida)})."
+    confirmo = f"🔔 Listo: te escribo {dia_hora(salida)} para que salgas."
+    prueba = int(os.getenv("AVISO_PRUEBA_SEG", "0") or 0)  # solo para mostrarlo en la demo
+    if prueba > 0:
+        cuando = timedelta(seconds=prueba)
+        aviso = "🧪 AVISO DE PRUEBA\n" + aviso
+        confirmo = f"🧪 Modo prueba: el aviso llega en {prueba} segundos, no a la hora real."
+    context.job_queue.run_once(_avisar_salida, cuando, chat_id=chat, name=nombre, data=aviso)
+    await q.message.reply_text(confirmo)
 
 
 async def callback_convoy(update: Update, context: ContextTypes.DEFAULT_TYPE):
