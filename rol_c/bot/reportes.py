@@ -1,4 +1,5 @@
-"""Reporte en 2 toques, con opción de corregir la ubicación después."""
+"""Reporte: se envía una sola vez y con una ubicación reciente."""
+import time
 from telegram import (InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton,
                       ReplyKeyboardMarkup, Update)
 from telegram.ext import ContextTypes
@@ -19,10 +20,16 @@ async def boton_reportar(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(PREGUNTA, reply_markup=kb)
 
 
-def _teclado_ubicacion(extra: str) -> ReplyKeyboardMarkup:
-    return ReplyKeyboardMarkup(
-        [[KeyboardButton(textos.BTN_UBICACION, request_location=True)], [extra]],
-        resize_keyboard=True)
+UBICACION_RECIENTE_SEG = 300  # más vieja que esto, se vuelve a pedir
+
+
+def anotar_gps(context, loc):
+    context.user_data["ultima_ubicacion"] = (loc.latitude, loc.longitude)
+    context.user_data["gps_ts"] = time.monotonic()
+
+
+def _reciente(ts) -> bool:
+    return ts is not None and time.monotonic() - ts < UBICACION_RECIENTE_SEG
 
 
 async def _mandar(message, context, tipo: str, user_id: int):
@@ -31,7 +38,17 @@ async def _mandar(message, context, tipo: str, user_id: int):
     ok = await enviar_reporte(lat, lon, tipo, user_id, origen)
     await message.reply_text(
         f"✅ Reporte enviado: {TIPOS[tipo]} (sin verificar)." if ok
-        else "📝 No pude enviarlo: quedó guardado. Probá de nuevo cuando tengas señal.")
+        else "📝 No pude enviarlo: quedó guardado. Probá de nuevo cuando tengas señal.",
+        reply_markup=textos.MENU)
+
+
+async def enviar_pendiente(message, context, user_id: int) -> bool:
+    """Si había un reporte esperando ubicación, lo envía con la actual."""
+    pendiente = context.user_data.pop("reporte_pendiente", None)
+    if not pendiente or not _reciente(pendiente[1]):
+        return False
+    await _mandar(message, context, pendiente[0], user_id)
+    return True
 
 
 async def callback_ataque(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -40,34 +57,36 @@ async def callback_ataque(update: Update, context: ContextTypes.DEFAULT_TYPE):
     tipo = q.data.split(":", 1)[1]
     if tipo not in TIPOS:
         return
-    if "ultima_ubicacion" not in context.user_data:
-        context.user_data["reporte_pendiente"] = tipo
-        await q.message.reply_text("📍 ¿Dónde fue? Mandame tu ubicación.",
-                                   reply_markup=_teclado_ubicacion(textos.BTN_EJEMPLO))
+    if _reciente(context.user_data.get("gps_ts")):  # 2 toques
+        context.user_data.pop("reporte_pendiente", None)
+        await _mandar(q.message, context, tipo, q.from_user.id)
         return
-    await _mandar(q.message, context, tipo, q.from_user.id)
-    context.user_data["corregir"] = tipo
-    await q.message.reply_text("Usé tu última ubicación. Si cambió, mandá la actual 👇",
-                               reply_markup=_teclado_ubicacion(textos.BTN_DEJAR))
+    context.user_data["reporte_pendiente"] = (tipo, time.monotonic())
+    otra = textos.BTN_ULTIMA if "ultima_ubicacion" in context.user_data else textos.BTN_EJEMPLO
+    teclado = ReplyKeyboardMarkup(
+        [[KeyboardButton(textos.BTN_UBICACION, request_location=True)],
+         [otra, textos.BTN_NO_REPORTAR]], resize_keyboard=True)
+    await q.message.reply_text("📍 Tocá Mi ubicación para enviar el reporte.", reply_markup=teclado)
 
 
 async def ubicacion_suelta(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Ubicación fuera de "Nueva bajada": reporte pendiente, corrección o live location."""
+    """Ubicación fuera de "Nueva bajada": reporte pendiente o live location."""
     msg = update.effective_message
-    context.user_data["ultima_ubicacion"] = (msg.location.latitude, msg.location.longitude)
+    anotar_gps(context, msg.location)
     if update.edited_message:  # live location: actualiza en silencio
         return
+    if not await enviar_pendiente(msg, context, update.effective_user.id):
+        await msg.reply_text("📍 Ubicación actualizada.", reply_markup=textos.MENU)
+
+
+async def boton_ubicacion(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Respuestas sin GPS al pedido de ubicación de un reporte."""
+    texto = update.message.text
     pendiente = context.user_data.pop("reporte_pendiente", None)
-    corregir = context.user_data.pop("corregir", None)
-    if pendiente or corregir:
-        await _mandar(msg, context, pendiente or corregir, update.effective_user.id)
-    await msg.reply_text("📍 Ubicación actualizada.", reply_markup=textos.MENU)
-
-
-async def ejemplo_o_dejar(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    tipo = context.user_data.pop("reporte_pendiente", None)
-    context.user_data.pop("corregir", None)
-    if tipo and update.message.text == textos.BTN_EJEMPLO:
-        context.user_data["ultima_ubicacion"] = textos.EJEMPLO
-        await _mandar(update.message, context, tipo, update.effective_user.id)
-    await update.message.reply_text("👍", reply_markup=textos.MENU)
+    if pendiente and texto != textos.BTN_NO_REPORTAR and _reciente(pendiente[1]):
+        if texto == textos.BTN_EJEMPLO:
+            context.user_data["ultima_ubicacion"] = textos.EJEMPLO
+        if "ultima_ubicacion" in context.user_data:
+            await _mandar(update.message, context, pendiente[0], update.effective_user.id)
+            return
+    await update.message.reply_text(textos.NO_REPORTADO, reply_markup=textos.MENU)

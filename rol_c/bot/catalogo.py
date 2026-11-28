@@ -6,7 +6,17 @@ from pathlib import Path
 SEED = Path(__file__).resolve().parent.parent / "seed"
 TERMINALES_DATA = json.loads((SEED / "terminales.json").read_text(encoding="utf-8"))
 # Texto del botón -> código de terminal
-TERMINALES = {f"🏭 {v['nombre']}": k for k, v in TERMINALES_DATA.items()}
+# Solo se ofrece la terminal que el motor calcula
+TERMINALES = {f"🏭 {TERMINALES_DATA[k]['nombre']}": k for k in ("COFCO_PGSM",)}
+# Texto del botón -> (lat, lon) aproximado del centro de cada localidad
+LOCALIDADES = {
+    "🏘️ Rafaela": (-31.2503, -61.4917),
+    "🏘️ Casilda": (-33.0442, -61.1681),
+    "🏘️ Venado Tuerto": (-33.7456, -61.9688),
+    "🏘️ Cañada de Gómez": (-32.8164, -61.3949),
+    "🏘️ Marcos Juárez": (-32.6978, -62.1062),
+    "🏘️ Pergamino": (-33.8895, -60.5736),
+}
 
 AR = timezone(timedelta(hours=-3))
 INICIOS = range(6, 23, 2)  # franjas de 2 h entre las 06 y las 24
@@ -18,7 +28,7 @@ def ahora() -> datetime:
 
 
 def franjas(momento: datetime | None = None) -> dict[str, tuple[str, str]]:
-    """Las próximas 4 franjas: texto del botón -> (inicio ISO, fin ISO)."""
+    """Todas las franjas de hoy (a las que se llega) y de mañana: botón -> (inicio, fin)."""
     prueba = os.getenv("TURNO_PRUEBA", "") if momento is None else ""
     momento = momento or ahora()
     res: dict[str, tuple[str, str]] = {}
@@ -30,16 +40,29 @@ def franjas(momento: datetime | None = None) -> dict[str, tuple[str, str]]:
     for offset, nombre in enumerate(("Hoy", "Mañana")):
         for h in INICIOS:
             ini = dia + timedelta(days=offset, hours=h)
-            if len(res) < 4 and ini >= momento + ANTICIPACION:
+            if ini >= momento + ANTICIPACION:
                 texto = f"{'🕑' if offset == 0 else '🌅'} {nombre} {h:02d}–{h + 2:02d}"
                 res[texto] = (ini.isoformat(), (ini + timedelta(hours=2)).isoformat())
     return res
+
+
+REDONDEO = timedelta(seconds=2)
 
 
 def hhmm(iso: str | None) -> str:
     if not iso:
         return "?"
     try:
-        return datetime.fromisoformat(iso).strftime("%H:%M")
+        return (datetime.fromisoformat(iso) + REDONDEO).strftime("%H:%M")
     except ValueError:
         return iso
+
+
+def dia_hora(iso: str | None, momento: datetime | None = None) -> str:
+    """'hoy 11:40', 'mañana 05:10' o '30/11 05:10'."""
+    if not iso:
+        return "?"
+    d = (datetime.fromisoformat(iso) + REDONDEO).astimezone(AR)
+    dias = (d.date() - (momento or ahora()).date()).days
+    nombre = {-1: "ayer", 0: "hoy", 1: "mañana"}.get(dias, f"{d:%d/%m}")
+    return f"{nombre} {d:%H:%M}"

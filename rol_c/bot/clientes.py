@@ -9,6 +9,8 @@ from pathlib import Path
 
 import httpx
 
+from .catalogo import hhmm
+
 log = logging.getLogger(__name__)
 SEED = Path(__file__).resolve().parent.parent / "seed"
 TIMEOUT = httpx.Timeout(3.0)
@@ -73,12 +75,26 @@ def _motor_real(terminal: str) -> bool:
     return os.getenv("MOTOR_REAL", "0") == "1" and terminal == "COFCO_PGSM"
 
 
+def _aclarar_espera(plan: dict, turno_ini: str) -> str | None:
+    """Con el anillo permitido, llegar antes del turno es esperar, no una falta."""
+    motivo = plan.get("motivo_alerta")
+    llegada = (plan.get("rango_llegada") or {}).get("desde")
+    if plan.get("estado_stop") != "EN_VENTANA" or not motivo or not llegada:
+        return motivo
+    partes = [m for m in motivo.split(" | ") if "antes del inicio del turno" not in m]
+    espera = datetime.fromisoformat(turno_ini) - datetime.fromisoformat(llegada)
+    if espera >= timedelta(minutes=1):
+        partes.append(f"Llegás {int(espera.total_seconds() // 60)} min antes de que abra tu turno: "
+                      "vas a tener que esperar (el cruce del anillo está permitido)")
+    return " | ".join(partes) or None
+
+
 def _legible(motivo: str | None) -> str | None:
     """Saca los códigos internos y deja las horas como HH:MM."""
     if not motivo:
         return None
     partes = [m for m in motivo.split(" | ") if not m.startswith(("SIN_EVALUAR", "No se indic"))]
-    texto = re.sub(r"\d{4}-\d\d-\d\dT(\d\d:\d\d):\d\d[+-]\d\d:\d\d", r"\1", ". ".join(partes))
+    texto = re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d", lambda m: hhmm(m[0]), ". ".join(partes))
     return texto or None
 
 
@@ -98,7 +114,7 @@ async def _pedir_salida(lat, lon, terminal, turno_ini, turno_fin, margen, hora_p
             r = await c.post(url, json=payload)
             r.raise_for_status()
             plan = r.json()
-    plan["motivo_alerta"] = _legible(plan.get("motivo_alerta"))
+    plan["motivo_alerta"] = _legible(_aclarar_espera(plan, turno_ini))
     # lo que el motor no devuelve (parada, riesgo) queda vacío: no se completa con ejemplos
     plan["rutas"] = plan.get("rutas") or {}
     return plan
@@ -117,6 +133,7 @@ async def consultar_motor(lat, lon, terminal, turno_ini, turno_fin,
 
 
 async def avisar_terminal(terminal: str, plan: dict | None) -> str:
+    """Le dice al mapa qué consulta mostrar (o que falló) y devuelve su código."""
     hora = datetime.now(timezone(timedelta(hours=-3))).strftime("%H:%M:%S")
     consulta = f"{hora} · {uuid4().hex[:8]}"
     datos = plan or {}
@@ -124,7 +141,9 @@ async def avisar_terminal(terminal: str, plan: dict | None) -> str:
         f"{_url('MAPA_URL', 'http://127.0.0.1:8000')}/api/activa", params={"t": terminal},
         json={"consulta": consulta, "fallida": plan is None, "ejemplo": bool(datos.get("es_ejemplo")),
               "ruta": datos.get("ruta_geojson"), "salida": datos.get("hora_sugerida_salida"),
-              "cruce": datos.get("hora_cruce_anillo_30km"), "llegada": datos.get("rango_llegada")})
+              "cruce": datos.get("hora_cruce_anillo_30km"), "llegada": datos.get("rango_llegada"),
+              "desde": datos.get("desde"), "estado": datos.get("estado_stop"),
+              "salida_pasada": bool(datos.get("salida_pasada"))})
     aviso = f"Consulta {consulta}"
     return aviso if confirmado else aviso + " · El mapa no confirmó la actualización."
 

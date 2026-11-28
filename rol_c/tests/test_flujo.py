@@ -14,7 +14,7 @@ from telegram import CallbackQuery, Chat, Location, Message, MessageEntity, Upda
 from telegram.ext import ExtBot
 
 from bot import clientes, textos
-from bot.catalogo import AR, TERMINALES, franjas
+from bot.catalogo import AR, LOCALIDADES, TERMINALES, franjas
 from bot.main import construir
 
 enviado: list[str] = []
@@ -62,26 +62,64 @@ async def main():
     seed_real = clientes.SEED
     tmp = Path(tempfile.mkdtemp())
 
-    for boton, color in zip(TERMINALES, ["🟢", "🟡", "🔴"]):
+    for pueblo in LOCALIDADES:
         await manda("/start jurado")
-        await manda(textos.BTN_EJEMPLO)
-        await manda(boton)
-        assert color in await manda(list(franjas())[0])
-    assert "Directa" in await manda(cb="ruta:segura")
+        await manda(pueblo)
+        await manda(list(TERMINALES)[0])
+        assert f"Desde {pueblo.split(' ', 1)[1]}" in await manda(list(franjas())[0])
+    assert "Directa" in await manda(cb="ruta:comparar")
+    # día y después franja
+    await manda("/start")
+    await manda(list(LOCALIDADES)[0])
+    assert textos.PIDE_DIA in await manda(list(TERMINALES)[0])
+    assert textos.PIDE_TURNO in await manda(textos.BTN_MANANA)
+    assert "Turno 06:00–08:00" in await manda("🌅 Mañana 06–08")
+    # probar otra hora con una franja lejana, para que no dependa del reloj
+    await manda("/start")
+    await manda(list(LOCALIDADES)[0])
+    await manda(list(TERMINALES)[0])
+    await manda(list(franjas())[-1])
     assert "Turno" in await manda(cb="hora:-60")
     assert "Convoy" in await manda(cb="convoy")
     assert "Parada" in await manda(textos.BTN_PARADA)
     await manda(textos.BTN_REPORTAR)
     original = clientes.json.dumps
     clientes.SEED = tmp  # solo para el archivo de pendientes
-    assert "guardado" in await manda(cb="ataque:boquilleo")  # mapa apagado
-    assert "Ubicación actualizada" in await manda(loc=Location(-60.9, -33.0))
+    # sin GPS reciente pide la ubicación antes de enviar, y envía una sola vez
+    assert "Tocá Mi ubicación" in await manda(cb="ataque:boquilleo")
+    assert (await manda(loc=Location(-60.9, -33.0))).count("guardado") == 1  # mapa apagado
+    assert "guardado" in await manda(cb="ataque:piedras")  # GPS reciente: 2 toques
+    assert len((tmp / "reportes_pendientes.jsonl").read_text("utf-8").splitlines()) == 2
+    # en medio de "Nueva bajada", la ubicación va al reporte
+    app.user_data[5].pop("gps_ts")
+    await manda("/start")
+    await manda(textos.BTN_REPORTAR)
+    await manda(cb="ataque:otro")
+    assert "guardado" in await manda(loc=Location(-60.9, -33.0))
+    clientes.SEED = seed_real
+    # aviso de salida
+    await manda("/start")
+    await manda(list(LOCALIDADES)[0])
+    await manda(list(TERMINALES)[0])
+    await manda(list(franjas())[-1])
+    assert "te escribo" in await manda(cb="avisar")
+    await manda(cb="avisar")
+    assert len([j for j in app.job_queue.jobs() if j.name == "salida:5"]) == 1
+    # franja a la que ya no se llega: lo dice
+    await manda("/start")
+    await manda(list(LOCALIDADES)[0])
+    await manda(list(TERMINALES)[0])
+    ya = dt.datetime.now(AR).replace(microsecond=0)
+    app.user_data[5]["franjas"] = {"🕑 ya": (ya.isoformat(), (ya + dt.timedelta(hours=2)).isoformat())}
+    assert textos.SALIDA_PASADA in await manda("🕑 ya")
+    # fuera de la conversación el bot igual contesta
+    assert textos.NO_ENTENDI in await manda("hola")
     clientes.SEED = seed_real
     assert original is clientes.json.dumps
     # motor real caído: avisa y no muestra ningún ejemplo
     os.environ.update(MOTOR_REAL="1", MOTOR_URL="http://127.0.0.1:9")
     await manda("/start")
-    await manda(textos.BTN_EJEMPLO)
+    await manda(list(LOCALIDADES)[0])
     await manda(list(TERMINALES)[0])
     salida = await manda(list(franjas())[0])
     assert textos.SIN_MOTOR in salida and "Turno" not in salida
@@ -90,7 +128,7 @@ async def main():
     assert textos.NO_ENTENDI in await manda("hola")
     assert textos.CANCELADO in await manda(textos.BTN_CANCELAR)
     f = franjas(dt.datetime(2026, 11, 28, 21, 30, tzinfo=AR))
-    assert len(f) == 4 and all("Mañana" in k for k in f)
+    assert len(f) == 9 and all("Mañana" in k for k in f)
     await app.shutdown()
     print("TODO OK")
 
