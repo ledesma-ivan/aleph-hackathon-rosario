@@ -56,7 +56,7 @@ Leer la hora de salida que muestre la pantalla, no la de esta hoja.
 | Ruta y tiempo de OSRM | Perfil de auto, no de camión | Puntaje de riesgo |
 | Estado Stop y cruce del anillo | El cruce es estimado | Ruta alternativa o segura |
 | 3 robos publicados, con fuente | Ubicados en el centro de cada localidad | Parada segura |
-| Reportes desde el bot | Sin verificar, en memoria | Convoy (solo simulado) |
+| Reportes desde el bot | Sin verificar, guardados en SQLite | Convoy (solo simulado) |
 | Aviso de salida | En memoria: se pierde si se reinicia el bot | Otras terminales además de COFCO PGSM |
 | Hora de salida en el mapa | Es la de la última consulta | |
 

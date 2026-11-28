@@ -37,7 +37,7 @@ Responder corto. Si no saben algo: "No lo medimos todavía".
 - Cruce del anillo calculado suponiendo velocidad pareja.
 - Robos ubicados en el centro de cada localidad, no en el lugar del hecho.
 - Solo la terminal COFCO PGSM; falta confirmar el acceso de camiones.
-- Reportes sin verificar, en memoria; no llegan a otros choferes.
+- Reportes sin verificar, guardados en SQLite; se ven en el mapa pero no se reenvían a otros choferes.
 
 **¿Cómo calculan el riesgo?** "No lo calculamos. 3 hechos no alcanzan para un puntaje, y por eso dice SIN DATOS."
 
