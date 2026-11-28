@@ -46,7 +46,7 @@ def resolver_origen(origen) -> tuple[float, float] | None:
 
 def obtener_ruta_osrm(origen: tuple[float, float], destino: tuple[float, float], timeout: float = 20) -> dict:
     url = OSRM_URL.format(lat1=origen[0], lon1=origen[1], lat2=destino[0], lon2=destino[1])
-    url += "?overview=full&geometries=geojson"
+    url += "?overview=full&geometries=geojson&steps=true"
     try:
         with urlopen(url, timeout=timeout) as respuesta:
             datos = json.load(respuesta)
@@ -55,4 +55,5 @@ def obtener_ruta_osrm(origen: tuple[float, float], destino: tuple[float, float],
     if not datos.get("routes"):
         raise RutaNoDisponible("OSRM no encontró recorrido")
     ruta = datos["routes"][0]
-    return {"duracion_s": ruta["duration"], "distancia_m": ruta["distance"], "geometria": ruta["geometry"]}
+    return {"duracion_s": ruta["duration"], "distancia_m": ruta["distance"],
+            "geometria": ruta["geometry"], "legs": ruta["legs"]}

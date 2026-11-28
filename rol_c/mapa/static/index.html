@@ -16,11 +16,13 @@
   header p{margin:0;font-size:22px;line-height:1.3}
   main{display:grid;grid-template-columns:1fr minmax(340px,28vw);min-height:0}
   #map{background:#e5e5e5;min-height:0}
-  aside{padding:16px;display:flex;flex-direction:column;gap:12px;overflow:hidden;border-left:1px solid #ddd}
+  aside{padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto;border-left:1px solid #ddd}
   .botones{display:flex;gap:8px}
   .botones button{flex:1;font:inherit;font-size:16px;font-weight:700;padding:10px 4px;border:2px solid var(--verde);background:#fff;color:var(--verde);border-radius:8px;cursor:pointer}
   .botones button.activa{background:var(--verde);color:#fff}
   .tarjeta{background:#fff;border-radius:12px;padding:12px 16px;box-shadow:0 2px 8px #0002;font-size:21px}
+  #kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 16px;background:#f3ead2}
+  #kpis strong{display:block;font-size:24px;color:var(--verde)} #kpis span{font-size:13px}
   .tarjeta h2{margin:0 0 6px;font-size:17px;text-transform:uppercase;color:#555}
   .tarjeta div{margin:4px 0}
   .contador{font-size:56px;font-weight:800;color:#a3447a;line-height:1}
@@ -39,11 +41,17 @@
   <h1>🚛 Copiloto <span>Cosecha</span></h1>
   <p><b>Llegá a puerto con toda la carga.</b><br>El Stop 5.0 dice cuándo descargar. Nosotros, cuándo salir y por dónde ir.</p>
 </header>
+<section id="kpis" aria-label="Indicadores"><div><strong>—</strong><span>Camiones activos</span></div><div><strong>—</strong><span>Alertas en vivo</span></div><div><strong>—</strong><span>Toneladas protegidas</span></div></section>
 <main>
   <div id="map"></div>
   <aside>
     <div class="botones" id="botones"></div>
+    <div class="tarjeta" id="antecedentes" role="status" aria-live="polite">
+      <h2>Antecedente Rafaela → COFCO</h2>
+      <div>Consultando antecedentes del recorrido…</div>
+    </div>
     <div class="tarjeta" id="comparacion"></div>
+    <div class="tarjeta" id="impacto"><h2>Impacto STOP y carga</h2><div>Esperando un plan con horario verificable.</div><div>Carga documentada en fuentes: consultando…</div><div>Conversión a pesos: sin precio y fecha verificables.</div></div>
     <div class="tarjeta">
       <h2>Reportes sin verificar</h2>
       <span class="contador" id="total">0</span>
@@ -51,9 +59,9 @@
     </div>
   </aside>
 </main>
-<footer>Prototipo de hackatón. Simulado o de ejemplo: niveles de riesgo, ruta segura, parada, convoy y reportes iniciales. Anillo de 30 km aproximado.</footer>
+<footer>Demo local. Ubicaciones de incidentes aproximadas. Parada y convoy por verificar/simulados; camiones y toneladas protegidas sin telemetría. Anillo de 30 km aproximado.</footer>
 <script>
-const TIPOS = {boquilleo:'🌾 Boquilleo', piedras:'🪨 Piedras', seguimiento:'🚗 Seguimiento', otro:'❓ Otro'};
+const TIPOS = {boquilleo:'🌾 Boquilleo', piedras:'🪨 Piedras', seguimiento:'🚗 Seguimiento', otro:'❓ Otro', balanza:'⚖️ Control de balanza'};
 const RIESGO = {
   bajo:  {color:'#009E73', weight:6, dashArray:null},
   medio: {color:'#E69F00', weight:7, dashArray:'12 8'},
@@ -64,6 +72,8 @@ const el = (tag, texto) => { const e = document.createElement(tag); e.textConten
 
 const map = L.map('map', {zoomControl:false}).setView([-32.9, -60.9], 10);
 const capaRuta = L.layerGroup().addTo(map);
+const capaAntecedentes = L.layerGroup().addTo(map);
+const capaIncidentes = L.layerGroup().addTo(map);
 let terminales = {}, terminal = null, version = -1;
 
 const leyenda = L.control({position:'bottomleft'});
@@ -89,6 +99,84 @@ function dibujarRuta(geojson, contorno){
   return L.geoJSON(geojson, {
     style: f => RIESGO[((f.properties||{}).nivel||'bajo').toLowerCase()] || RIESGO.bajo
   }).addTo(capaRuta);
+}
+
+async function mostrarAntecedenteRafaela(){
+  const panel = $('antecedentes');
+  try{
+    const respuesta = await fetch('/api/antecedentes/rafaela-cofco-pgsm');
+    if (!respuesta.ok) throw new Error(respuesta.status);
+    const datos = await respuesta.json();
+    const evidencia = datos.antecedentes || {};
+    const casos = [...(evidencia.antecedentes_locales || []), ...(evidencia.tramos_criticos || [])];
+    panel.replaceChildren(el('h2', 'Antecedente Rafaela → COFCO'));
+    if (!casos.length){
+      panel.append(el('div', 'Sin antecedentes coincidentes en la base.'));
+    }
+    for (const caso of casos){
+      const fila = el('div');
+      const fecha = (caso.fecha_hecho || '').split('-').reverse().join('/');
+      fila.append(el('strong', `${caso.localidad} · ${fecha}`));
+      fila.append(el('div', `Precisión: ${caso.precision_geografica}.`));
+      if (caso.fuente_url){
+        const fuente = el('a', 'Ver fuente');
+        fuente.href = caso.fuente_url;
+        fuente.target = '_blank';
+        fuente.rel = 'noopener noreferrer';
+        fila.append(fuente);
+      }
+      panel.append(fila);
+    }
+
+    const limitesRespuesta = await fetch('/api/limites');
+    if (!limitesRespuesta.ok) throw new Error(limitesRespuesta.status);
+    const limites = await limitesRespuesta.json();
+    const localidades = new Set(casos.map(caso => caso.localidad));
+    L.geoJSON(limites, {
+      filter: f => localidades.has(f.properties.nam),
+      style: {color:'#946012', weight:3, fillColor:'#f5b301', fillOpacity:.2},
+      onEachFeature: (f, capa) => capa.bindTooltip(el('span', `${f.properties.nam} · antecedente`))
+    }).addTo(capaAntecedentes);
+    if (datos.geometria){
+      const ruta = L.geoJSON(datos.geometria, {style:{color:'#14532d', weight:5, opacity:.85}})
+        .addTo(capaAntecedentes);
+      map.fitBounds(ruta.getBounds(), {padding:[35,35]});
+    }
+  }catch(e){
+    panel.replaceChildren(el('h2', 'Antecedente Rafaela → COFCO'),
+      el('div', 'No se pudieron cargar los antecedentes.'));
+    console.warn('No se pudieron cargar los antecedentes de Rafaela → COFCO', e);
+  }
+}
+
+async function mostrarImpacto(){
+  try{
+    const [k, casos, activa] = await Promise.all([
+      fetch('/api/kpis').then(r=>r.json()), fetch('/api/evidencia').then(r=>r.json()),
+      fetch('/api/activa').then(r=>r.json())
+    ]);
+    const valores = [k.camiones_activos == null ? 'Sin datos' : k.camiones_activos,
+      k.alertas_en_vivo, k.toneladas_protegidas == null ? 'Sin datos' : k.toneladas_protegidas];
+    [...$('kpis').children].forEach((c,i)=>c.querySelector('strong').textContent=valores[i]);
+    const caja=$('impacto');
+    const stop = activa.estado_stop === 'EN_VENTANA'
+      ? `Multa STOP 5.0 evitada · ingreso dentro de las 2 hs permitidas; cruce ${activa.cruce?.slice(11,16) || 'sin datos'} (estimado).`
+      : activa.estado_stop ? `STOP: ${activa.estado_stop.replaceAll('_',' ')} · cruce estimado ${activa.cruce?.slice(11,16) || 'sin datos'}.`
+      : 'STOP: sin planificación activa.';
+    caja.replaceChildren(el('h2','Impacto STOP y carga'),
+      el('div',`${stop} Entrada al anillo permitida dentro de las 2 hs previas al turno.`),
+      el('div',`Carga robada documentada: ${k.kilos_en_incidentes_documentados.toLocaleString('es-AR')} kg (fuente publicada).`),
+      el('div','Conversión a pesos: sin precio y fecha verificables.'));
+    capaIncidentes.clearLayers();
+    for(const caso of casos){
+      const texto = `${caso.corredor || caso.localidad} · ${caso.fecha_hecho} · ${caso.descripcion || 'incidente publicado'} · ubicación de referencia (${caso.precision_geografica})`;
+      const popup=el('span',texto); const fuente=el('a','Ver fuente');
+      fuente.href=caso.fuente_url; fuente.target='_blank'; fuente.rel='noopener noreferrer';
+      const contenido=el('div',''); contenido.append(popup,document.createElement('br'),fuente);
+      L.circleMarker([caso.lat,caso.lon],{radius:11,color:'#b42318',fillColor:'#ef4444',fillOpacity:.85})
+       .bindPopup(contenido).addTo(capaIncidentes);
+    }
+  }catch(e){console.warn('No se pudo cargar el impacto',e);}
 }
 
 async function mostrar(t, activa){
@@ -131,7 +219,18 @@ async function mostrar(t, activa){
   if (real){
     const x = real.ruta.properties || {};
     c.append(el('div', `🛣️ Ruta (azul): ${x.distancia_km} km · ${x.duracion_min} min en auto`));
-    c.append(el('div', '⚠️ Riesgo: SIN DATOS'));
+    c.append(el('div', `⚠️ Riesgo: ${activa.riesgo_boquilleo || 'SIN DATOS'}`));
+    for (const caso of activa.evidencia || []){
+      const fila = el('div', `${caso.localidad} · ${caso.fecha_hecho} · ${caso.precision_geografica}`);
+      if (caso.fuente_url){
+        const fuente = el('a', 'Fuente');
+        fuente.href = caso.fuente_url;
+        fuente.target = '_blank';
+        fuente.rel = 'noopener noreferrer';
+        fila.append(' · ', fuente);
+      }
+      c.append(fila);
+    }
   }
   for (const b of $('botones').children) b.classList.toggle('activa', b.dataset.t === t);
 }
@@ -143,6 +242,7 @@ async function seguirBot(){
     if (a.version !== version){
       const t = !a.consulta && version === -1 ? (new URLSearchParams(location.search).get('t') || a.terminal) : a.terminal;
       await mostrar(t, t === a.terminal ? a : null);
+      await mostrarImpacto();
       version = a.version;
     }
   }catch(e){ console.warn(e); }
@@ -161,7 +261,8 @@ async function poll(){
       const jurado = x.origen === 'jurado';
       const m = L.circleMarker([x.lat, x.lon], {radius: jurado ? 16 : 11, color:'#CC79A7', fillColor:'#CC79A7',
         weight:3, className: primeraCarga ? '' : 'reporte-nuevo'}).addTo(map);
-      m.bindTooltip(el('span', `🚨 ${TIPOS[x.tipo] || TIPOS.otro} (sin verificar)`));
+      const detalleBalanza = x.tipo === 'balanza' ? ` · faltante ${Number(x.faltante_kg||0).toLocaleString('es-AR')} kg (${Number(x.faltante_pct||0).toFixed(1)}%)` : '';
+      m.bindTooltip(el('span', `🚨 ${TIPOS[x.tipo] || TIPOS.otro}${detalleBalanza} (sin verificar)`));
       reportes.push({x, m});
       ultimoId = Math.max(ultimoId, x.id);
       if (!primeraCarga) map.flyTo([x.lat, x.lon], 11, {duration:1});
@@ -170,7 +271,7 @@ async function poll(){
     primeraCarga = false;
     $('total').textContent = reportes.length;
     $('ultimos').replaceChildren(...reportes.slice(-4).reverse().map(({x}) =>
-      el('li', `${TIPOS[x.tipo] || TIPOS.otro} · ${new Date(x.ts).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${x.origen === 'jurado' ? ' · jurado' : ''}`)));
+      el('li', `${TIPOS[x.tipo] || TIPOS.otro}${x.tipo === 'balanza' ? ` · ${Number(x.faltante_kg||0).toLocaleString('es-AR')} kg (${Number(x.faltante_pct||0).toFixed(1)}%)` : ''} · ${new Date(x.ts).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${x.origen === 'jurado' ? ' · jurado' : ''}`)));
   }catch(e){ console.warn('poll falló, reintento', e); }
   finally{ clearTimeout(t); setTimeout(poll, 3000); }
 }
@@ -193,6 +294,8 @@ async function iniciar(){
     $('botones').append(b);
   }
   await seguirBot();
+  await mostrarAntecedenteRafaela();
+  await mostrarImpacto();
   poll();
 }
 iniciar();

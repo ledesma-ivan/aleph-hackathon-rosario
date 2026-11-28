@@ -1,4 +1,6 @@
 """Reporte en 2 toques, con opción de corregir la ubicación después."""
+from uuid import uuid4
+
 from telegram import (InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton,
                       ReplyKeyboardMarkup, Update)
 from telegram.ext import ContextTypes
@@ -28,10 +30,20 @@ def _teclado_ubicacion(extra: str) -> ReplyKeyboardMarkup:
 async def _mandar(message, context, tipo: str, user_id: int):
     lat, lon = context.user_data["ultima_ubicacion"]
     origen = context.user_data.get("origen", "telegram")
-    ok = await enviar_reporte(lat, lon, tipo, user_id, origen)
-    await message.reply_text(
-        f"✅ Reporte enviado: {TIPOS[tipo]} (sin verificar)." if ok
-        else "📝 No pude enviarlo: quedó guardado. Probá de nuevo cuando tengas señal.")
+    reintentable = context.user_data.get("reporte_reintentable")
+    if not reintentable or (reintentable["tipo"], reintentable["lat"], reintentable["lon"]) != (tipo, lat, lon):
+        reintentable = {"evento_id": str(uuid4()), "tipo": tipo, "lat": lat, "lon": lon}
+
+    ok = await enviar_reporte(lat, lon, tipo, user_id, origen,
+                              evento_id=reintentable["evento_id"])
+    if ok:
+        context.user_data.pop("reporte_reintentable", None)
+        await message.reply_text(f"✅ Reporte enviado: {TIPOS[tipo]} (sin verificar).")
+    else:
+        context.user_data["reporte_reintentable"] = reintentable
+        await message.reply_text(
+            "📝 No pude enviarlo: el reporte no quedó registrado. "
+            "Probá de nuevo cuando tengas señal.")
 
 
 async def callback_ataque(update: Update, context: ContextTypes.DEFAULT_TYPE):

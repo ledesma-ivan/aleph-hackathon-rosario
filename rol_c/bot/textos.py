@@ -7,10 +7,11 @@ NOMBRE = "Copiloto Cosecha"
 BTN_NUEVA, BTN_REPORTAR, BTN_PARADA = "🚚 Nueva bajada", "🚨 Reportar ataque", "🅿️ Parada segura"
 BTN_UBICACION, BTN_EJEMPLO = "📍 Mi ubicación", "📍 Ejemplo Rafaela"
 BTN_CANCELAR, BTN_DEJAR = "❌ Cancelar", "👌 Está bien así"
+BTN_DEMO_A, BTN_DEMO_B = "🎬 Caso A · ventana de día", "🌙 Caso B · temprano/noche"
 EJEMPLO = (-31.2503, -61.4917)  # centro de Rafaela
 
 MENU = ReplyKeyboardMarkup(
-    [[BTN_NUEVA], [BTN_REPORTAR, BTN_PARADA]],
+    [[BTN_NUEVA], [BTN_REPORTAR, BTN_PARADA], [BTN_DEMO_A, BTN_DEMO_B]],
     resize_keyboard=True, is_persistent=True,
     input_field_placeholder="Elegí con los botones 👇")
 

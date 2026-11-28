@@ -2,18 +2,18 @@
 import asyncio
 import datetime as dt
 import os
-import tempfile
-from pathlib import Path
 
 os.environ["MODO_DEMO"] = "1"
 os.environ["MOTOR_REAL"] = "0"  # el .env no debe cambiar la prueba
 os.environ["TURNO_PRUEBA"] = ""
+os.environ["BOT_TOKEN_INTERNO"] = ""
+os.environ["API_URL"] = "http://127.0.0.1:9"
 os.environ["MAPA_URL"] = "http://127.0.0.1:9"  # mapa apagado
 
 from telegram import CallbackQuery, Chat, Location, Message, MessageEntity, Update, User
 from telegram.ext import ExtBot
 
-from bot import clientes, textos
+from bot import textos
 from bot.catalogo import AR, TERMINALES, franjas
 from bot.main import construir
 
@@ -58,10 +58,6 @@ async def main():
         assert textos.ERROR not in salida, salida
         return salida
 
-    # los reportes de prueba no tocan seed/
-    seed_real = clientes.SEED
-    tmp = Path(tempfile.mkdtemp())
-
     for boton, color in zip(TERMINALES, ["🟢", "🟡", "🔴"]):
         await manda("/start jurado")
         await manda(textos.BTN_EJEMPLO)
@@ -72,12 +68,8 @@ async def main():
     assert "Convoy" in await manda(cb="convoy")
     assert "Parada" in await manda(textos.BTN_PARADA)
     await manda(textos.BTN_REPORTAR)
-    original = clientes.json.dumps
-    clientes.SEED = tmp  # solo para el archivo de pendientes
-    assert "guardado" in await manda(cb="ataque:boquilleo")  # mapa apagado
+    assert "no quedó registrado" in await manda(cb="ataque:boquilleo")
     assert "Ubicación actualizada" in await manda(loc=Location(-60.9, -33.0))
-    clientes.SEED = seed_real
-    assert original is clientes.json.dumps
     # motor real caído: avisa y no muestra ningún ejemplo
     os.environ.update(MOTOR_REAL="1", MOTOR_URL="http://127.0.0.1:9")
     await manda("/start")

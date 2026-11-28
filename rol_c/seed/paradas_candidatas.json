@@ -1,0 +1,11 @@
+[
+  {
+    "nombre": "Candidato de demo RN 33 (parada existente en semilla)",
+    "direccion": "RN 33, ubicación aproximada; verificar establecimiento y acceso",
+    "lat": -33.01,
+    "lon": -60.95,
+    "distancia_km_al_puerto": 38,
+    "estado": "por_verificar",
+    "origen": "estimación de demo, no relevamiento comercial"
+  }
+]

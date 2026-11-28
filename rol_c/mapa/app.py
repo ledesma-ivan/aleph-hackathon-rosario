@@ -10,20 +10,25 @@ from dotenv import load_dotenv
 from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from .evidencia import cargar_incidentes, resumen_kpis
 
 load_dotenv()
 BASE = Path(__file__).resolve().parent
 SEED = BASE.parent / "seed"
+DATA = BASE.parent.parent / "data"
 TERMINALES = json.loads((SEED / "terminales.json").read_text("utf-8"))
-TIPOS = {"boquilleo", "piedras", "seguimiento", "otro"}
+TIPOS = {"boquilleo", "piedras", "seguimiento", "otro", "balanza"}
 log = logging.getLogger("mapa")
 
 app = FastAPI(title="Mapa Copiloto Cosecha")
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 
 _reportes: list[dict] = json.loads((SEED / "reportes_seed.json").read_text("utf-8"))
-_vistos_api: set = set()  # ids de la API del rol A ya copiados
-_activa = {"terminal": "COFCO_PGSM", "version": 0, "ruta": None, "cruce": None}
+_vistos_api: set = set()  # UUIDs de reportes ya cargados desde SQLite
+_cache_antecedentes: dict | None = None
+_activa = {"terminal": "COFCO_PGSM", "version": 0, "ruta": None, "cruce": None,
+           "evidencia": [], "riesgo_boquilleo": "SIN_DATOS", "estado_stop": None,
+           "turno_inicio": None, "procedencia_datos": None}
 
 
 def _agregar(lat: float, lon: float, tipo: str, origen: str, ts: str | None = None) -> dict:
@@ -35,16 +40,24 @@ def _agregar(lat: float, lon: float, tipo: str, origen: str, ts: str | None = No
 
 
 async def _traer_de_api():
-    url = os.getenv("API_URL", "http://127.0.0.1:8002").rstrip("/")
+    url = os.getenv("API_URL", "http://127.0.0.1:8001").rstrip("/")
     try:
         async with httpx.AsyncClient(timeout=2.0) as c:
-            r = await c.get(f"{url}/reportes", params={"desde": max(_vistos_api, default=0)})
+            r = await c.get(f"{url}/reportes/pendientes", headers={
+                "Authorization": f"Bearer {os.getenv('BOT_TOKEN_INTERNO', '')}"})
             r.raise_for_status()
         for x in r.json():
-            if x["id"] not in _vistos_api:
-                _vistos_api.add(x["id"])
-                _agregar(float(x["lat"]), float(x["lon"]), x.get("tipo", "otro"),
-                         x.get("origen", "telegram"), x.get("ts"))
+            evento_id = x["evento_id"]
+            if evento_id in _vistos_api:
+                continue
+            _vistos_api.add(evento_id)
+            if x.get("lat") is None or x.get("lon") is None:
+                continue
+            nuevo = _agregar(float(x["lat"]), float(x["lon"]), x.get("tipo", "otro"),
+                             x.get("origen", "telegram"), x.get("ts"))
+            nuevo.update(evento_id=evento_id, estado=x["estado"],
+                         kg_carta=x.get("kg_carta"), kg_balanza=x.get("kg_balanza"),
+                         faltante_kg=x.get("faltante_kg"), faltante_pct=x.get("faltante_pct"))
     except Exception as e:
         log.warning("API de reportes no responde: %s", e)
 
@@ -54,9 +67,54 @@ def index():
     return FileResponse(BASE / "static" / "index.html")
 
 
+@app.get("/api/antecedentes/rafaela-cofco-pgsm")
+async def antecedentes_rafaela_cofco():
+    global _cache_antecedentes
+    url = os.getenv("API_URL", "http://127.0.0.1:8001").rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=3.0) as c:
+            respuesta = await c.get(f"{url}/ruta/rafaela-cofco-pgsm")
+            respuesta.raise_for_status()
+        _cache_antecedentes = {**respuesta.json(), "procedencia_datos": "live"}
+        return _cache_antecedentes
+    except (httpx.HTTPError, ValueError) as error:
+        if _cache_antecedentes:
+            return {**_cache_antecedentes, "procedencia_datos": "cache"}
+        motor = json.loads((SEED / "motor_COFCO_PGSM.json").read_text("utf-8"))
+        publicados = cargar_incidentes()
+        locales = [{"localidad": x["localidad"], "fecha_hecho": x["fecha_hecho"],
+                    "fuente_url": x["fuente_url"], "precision_geografica": x["precision_geografica"],
+                    "faltante_kg": x.get("faltante_kg"), "descripcion": x["descripcion"]} for x in publicados
+                   if x["precision_geografica"] == "localidad"]
+        tramos = [{"localidad": x["localidad"], "corredor": x["corredor"],
+                   "fecha_hecho": x["fecha_hecho"], "fuente_url": x["fuente_url"],
+                   "precision_geografica": x["precision_geografica"],
+                   "descripcion": x["descripcion"]} for x in publicados
+                  if x["precision_geografica"] == "corredor"]
+        return {"geometria": motor["rutas"]["segura"]["ruta_geojson"],
+                "antecedentes": {"antecedentes_locales": locales, "tramos_criticos": tramos,
+                                 "estado": "CON_ANTECEDENTES" if publicados else "SIN_DATOS"},
+                "procedencia_datos": "demo_local", "detalle_fallback": str(error)}
+
+
+@app.get("/api/limites")
+def limites():
+    return FileResponse(DATA / "limites.geojson", media_type="application/geo+json")
+
+
 @app.get("/api/config")
 def config():
     return {"carto_key": os.getenv("CARTO_KEY", ""), "terminales": TERMINALES}
+
+
+@app.get("/api/evidencia")
+def evidencia():
+    return cargar_incidentes()
+
+
+@app.get("/api/kpis")
+def kpis():
+    return resumen_kpis(_reportes, cargar_incidentes())
 
 
 @app.get("/api/rutas/{terminal}")
@@ -78,14 +136,15 @@ def cambiar_activa(t: str, datos: dict | None = Body(None)):
     datos = datos or {}
     _activa.update(terminal=t, version=_activa["version"] + 1,
                    **{campo: datos.get(campo) for campo in
-                      ("ruta", "cruce", "consulta", "salida", "llegada", "ejemplo", "fallida")})
+                      ("ruta", "cruce", "consulta", "salida", "llegada", "ejemplo", "fallida",
+                       "evidencia", "riesgo_boquilleo", "estado_stop", "turno_inicio",
+                       "procedencia_datos")})
     return _activa
 
 
 @app.get("/api/reportes")
 async def reportes(desde: int = Query(0, ge=0)):
-    if os.getenv("MODO_DEMO", "1") != "1":
-        await _traer_de_api()
+    await _traer_de_api()
     return [x for x in _reportes if x["id"] > desde]
 
 
