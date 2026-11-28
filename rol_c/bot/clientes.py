@@ -1,0 +1,132 @@
+"""Motor (rol B), API de reportes (rol A) y mapa local, con timeout y plan B."""
+import json
+import logging
+import os
+import re
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import httpx
+
+log = logging.getLogger(__name__)
+SEED = Path(__file__).resolve().parent.parent / "seed"
+TIMEOUT = httpx.Timeout(3.0)
+TIMEOUT_MOTOR = httpx.Timeout(25.0)  # el motor consulta OSRM (hasta 20 s)
+MINUTOS_ANILLO_A_TERMINAL = 40  # solo para los datos de ejemplo
+
+
+def _modo_demo() -> bool:
+    return os.getenv("MODO_DEMO", "1") == "1"
+
+
+def _url(nombre: str, defecto: str) -> str:
+    return os.getenv(nombre, defecto).rstrip("/")
+
+
+def _mock_motor(terminal: str, turno_ini: str, turno_fin: str, hora_probada: str | None) -> dict:
+    """Datos de ejemplo con horarios coherentes con el turno elegido."""
+    plan = json.loads((SEED / f"motor_{terminal}.json").read_text(encoding="utf-8"))
+    ini, fin = datetime.fromisoformat(turno_ini), datetime.fromisoformat(turno_fin)
+    viaje = timedelta(minutes=plan["tiempo_viaje_min"])
+    anillo = timedelta(minutes=MINUTOS_ANILLO_A_TERMINAL)
+    if hora_probada:
+        salida = datetime.fromisoformat(hora_probada)
+    else:  # cada terminal muestra un estado distinto
+        salida = {"EN_VENTANA": ini - viaje - timedelta(minutes=10),
+                  "MUY_TEMPRANO_MULTA": ini - timedelta(hours=2, minutes=30) - viaje + anillo,
+                  "TARDE_FUERA_TURNO": fin - viaje + timedelta(minutes=30)}[plan["estado_stop"]]
+    llegada = salida + viaje
+    cruce = llegada - anillo
+    limite = ini - timedelta(hours=2)
+    if cruce < limite:
+        estado, motivo = "MUY_TEMPRANO_MULTA", f"Muy temprano: esperá en la parada hasta {limite:%H:%M}"
+    elif llegada > fin:
+        estado, motivo = "TARDE_FUERA_TURNO", "Fuera de turno: reprogramá en STOP"
+    else:
+        estado, motivo = "EN_VENTANA", plan["motivo_alerta"]
+    plan.update(
+        estado_stop=estado, motivo_alerta=motivo,
+        hora_sugerida_salida=salida.isoformat(), hora_cruce_anillo_30km=cruce.isoformat(),
+        rango_llegada={"desde": (llegada - timedelta(minutes=10)).isoformat(),
+                       "hasta": (llegada + timedelta(minutes=10)).isoformat()})
+    return plan
+
+
+async def _post(url: str, **kwargs) -> bool:
+    try:
+        async with httpx.AsyncClient(timeout=TIMEOUT) as c:
+            (await c.post(url, **kwargs)).raise_for_status()
+        return True
+    except Exception as e:
+        log.warning("No pude enviar a %s: %s", url, e)
+        return False
+
+
+def _motor_real(terminal: str) -> bool:
+    # Rol B hoy solo calcula COFCO PGSM; las otras terminales usan datos de ejemplo
+    return os.getenv("MOTOR_REAL", "0") == "1" and terminal == "COFCO_PGSM"
+
+
+def _legible(motivo: str | None) -> str | None:
+    """Saca los códigos internos y deja las horas como HH:MM."""
+    if not motivo:
+        return None
+    partes = [m for m in motivo.split(" | ") if not m.startswith(("SIN_EVALUAR", "No se indic"))]
+    texto = re.sub(r"\d{4}-\d\d-\d\dT(\d\d:\d\d):\d\d[+-]\d\d:\d\d", r"\1", ". ".join(partes))
+    return texto or None
+
+
+async def _pedir_salida(lat, lon, terminal, turno_ini, turno_fin, margen, hora_probada) -> dict:
+    payload = {"origen": [lat, lon], "terminal": terminal,
+               "turno_inicio": turno_ini, "turno_fin": turno_fin,
+               "margen_demora_min": margen, "hora_salida_probada": hora_probada,
+               "tiempo_viaje_min_opcional": None}  # el motor lo calcula con OSRM
+    url = f"{_url('MOTOR_URL', 'http://127.0.0.1:8001')}/salida"
+    async with httpx.AsyncClient(timeout=TIMEOUT_MOTOR) as c:
+        r = await c.post(url, json=payload)
+        r.raise_for_status()
+        plan = r.json()
+        if hora_probada is None and plan.get("estado_stop") is None:
+            # sin hora probada no hay color: preguntamos de nuevo con la sugerida
+            payload["hora_salida_probada"] = plan["hora_sugerida_salida"]
+            r = await c.post(url, json=payload)
+            r.raise_for_status()
+            plan = r.json()
+    plan["motivo_alerta"] = _legible(plan.get("motivo_alerta"))
+    # lo que el motor no devuelve (parada, riesgo) queda vacío: no se completa con ejemplos
+    plan["rutas"] = plan.get("rutas") or {}
+    return plan
+
+
+async def consultar_motor(lat, lon, terminal, turno_ini, turno_fin,
+                          margen=30, hora_probada=None) -> dict:
+    if _motor_real(terminal):
+        try:
+            return await _pedir_salida(lat, lon, terminal, turno_ini, turno_fin,
+                                       margen, hora_probada)
+        except Exception as e:  # timeout, 422, JSON roto…
+            log.warning("Motor caído, uso datos de ejemplo: %s", e)
+    return _mock_motor(terminal, turno_ini, turno_fin, hora_probada)
+
+
+async def avisar_terminal(terminal: str, plan: dict) -> None:
+    """Le dice al mapa qué terminal mostrar y, si el motor la calculó, qué ruta."""
+    await _post(f"{_url('MAPA_URL', 'http://127.0.0.1:8000')}/api/activa",
+                params={"t": terminal},
+                json={"ruta": plan.get("ruta_geojson"),
+                      "cruce": plan.get("hora_cruce_anillo_30km")})
+
+
+async def enviar_reporte(lat, lon, tipo, user_id, origen="telegram") -> bool:
+    """True si el reporte llegó a la API (o al mapa local)."""
+    payload = {"lat": lat, "lon": lon, "tipo": tipo, "origen": origen,
+               "user": str(user_id), "ts": datetime.now().astimezone().isoformat()}
+    if not _modo_demo() and await _post(
+            f"{_url('API_URL', 'http://127.0.0.1:8002')}/reportes", json=payload):
+        return True
+    if await _post(f"{_url('MAPA_URL', 'http://127.0.0.1:8000')}/api/demo/reporte",
+                   params={"lat": lat, "lon": lon, "tipo": tipo, "origen": origen}):
+        return True
+    with open(SEED / "reportes_pendientes.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    return False

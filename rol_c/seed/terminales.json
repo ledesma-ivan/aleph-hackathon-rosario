@@ -1,0 +1,5 @@
+{
+  "COFCO_PGSM":     {"nombre": "COFCO PGSM",     "lat": -32.72, "lon": -60.73},
+  "UNIDAD_6":       {"nombre": "Unidad 6",       "lat": -32.98, "lon": -60.63},
+  "RENOVA_TIMBUES": {"nombre": "Renova Timbúes", "lat": -32.67, "lon": -60.77}
+}
