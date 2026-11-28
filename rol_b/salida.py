@@ -121,9 +121,8 @@ def calcular_salida(entrada: dict, obtener_ruta=obtener_ruta_osrm) -> dict:
             if manual is None:
                 raise
             avisos_ruta.append(f"Ruta no disponible ({error}); se usa el tiempo manual")
-    viaje = manual if manual is not None else math.ceil(ruta["duracion_s"] / 60)
-
-    t_viaje = timedelta(minutes=viaje)
+    segundos_viaje = manual * 60 if manual is not None else ruta["duracion_s"]
+    t_viaje = timedelta(seconds=segundos_viaje)
     t_margen = timedelta(minutes=margen)
     sugerida = inicio - t_viaje
 
@@ -170,7 +169,7 @@ def calcular_salida(entrada: dict, obtener_ruta=obtener_ruta_osrm) -> dict:
     alertas.extend(avisos_ruta)
 
     return {
-        "tiempo_viaje_min": viaje,
+        "tiempo_viaje_min": math.ceil(segundos_viaje / 60),
         "hora_sugerida_salida": _iso(sugerida),
         "hora_cruce_anillo_30km": _iso(cruce) if cruce else None,
         "rango_llegada": {"desde": _iso(desde), "hasta": _iso(hasta)},

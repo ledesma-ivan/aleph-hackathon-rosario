@@ -6,6 +6,14 @@ CENTRO = (-60.723444, -32.694889)  # muelle COFCO PGSM (lon, lat)
 
 
 class TestAnillo(unittest.TestCase):
+    def test_primera_entrada_entre_dos_vertices_exteriores(self):
+        centro = (0.0, 0.0)
+        oeste, este = (-0.4, 0.0), (0.4, 0.0)
+        longitud = distancia_km(oeste, este) + distancia_km(este, centro)
+        esperado = (distancia_km(oeste, centro) - 30) / longitud
+        self.assertAlmostEqual(fraccion_entrada_anillo([oeste, este, centro], centro),
+                               esperado, places=7)
+
     def test_recta_hacia_el_centro_entra_a_30_km(self):
         origen = (CENTRO[0], CENTRO[1] + 0.9)  # ~100 km al norte, mismo meridiano
         total = distancia_km(origen, CENTRO)

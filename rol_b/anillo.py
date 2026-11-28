@@ -35,12 +35,31 @@ def fraccion_entrada_anillo(coords, centro, radio_km: float = RADIO_ANILLO_KM) -
         return 0.0  # el origen ya está dentro del anillo
     recorrido = 0.0
     for (a, b), largo in zip(zip(coords, coords[1:]), tramos):
-        if distancia_km(b, centro) <= radio_km:
-            afuera, adentro = 0.0, 1.0  # búsqueda binaria del borde dentro del tramo
+        def distancia_en(fraccion):
+            return distancia_km((a[0] + (b[0] - a[0]) * fraccion,
+                                 a[1] + (b[1] - a[1]) * fraccion), centro)
+
+        adentro = 1.0
+        distancia_final = distancia_km(b, centro)
+        if distancia_final > radio_km:
+            # Buscar el punto más próximo solo si el tramo puede alcanzar el anillo.
+            if distancia_final - largo > radio_km:
+                recorrido += largo
+                continue
+            izquierda, derecha = 0.0, 1.0
+            for _ in range(50):
+                tercio = (derecha - izquierda) / 3
+                p, q = izquierda + tercio, derecha - tercio
+                if distancia_en(p) <= distancia_en(q):
+                    derecha = q
+                else:
+                    izquierda = p
+            adentro = (izquierda + derecha) / 2
+        if distancia_en(adentro) <= radio_km:
+            afuera = 0.0
             for _ in range(40):
                 medio = (afuera + adentro) / 2
-                punto = (a[0] + (b[0] - a[0]) * medio, a[1] + (b[1] - a[1]) * medio)
-                if distancia_km(punto, centro) <= radio_km:
+                if distancia_en(medio) <= radio_km:
                     adentro = medio
                 else:
                     afuera = medio

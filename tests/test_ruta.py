@@ -33,11 +33,21 @@ class TestRuta(unittest.TestCase):
     def test_tiempo_y_geojson_desde_osrm(self):
         r = calcular_salida(entrada(), obtener_ruta=osrm_ok)
         self.assertEqual(r["tiempo_viaje_min"], 166)  # 9910 s redondeado hacia arriba
-        self.assertEqual(r["hora_sugerida_salida"], "2026-11-28T11:14:00-03:00")
+        self.assertEqual(r["hora_sugerida_salida"], "2026-11-28T11:14:50-03:00")
         self.assertEqual(r["ruta_geojson"]["type"], "Feature")
         self.assertEqual(r["ruta_geojson"]["geometry"], GEOMETRIA)
         self.assertEqual(r["ruta_geojson"]["properties"]["distancia_km"], 223.9)
         self.assertEqual(osrm_ok.llamada, ((-31.2503, -61.4917), (-32.694889, -60.723444)))
+
+    def test_llegada_en_los_ultimos_segundos_del_turno(self):
+        def ruta(origen, destino):
+            return {**osrm_ok(origen, destino), "duracion_s": 9642.3}
+
+        r = calcular_salida(entrada(hora_salida_probada="2026-11-28T13:19:10-03:00",
+                                    margen_demora_min=0), obtener_ruta=ruta)
+        self.assertEqual(r["tiempo_viaje_min"], 161)
+        self.assertEqual(r["rango_llegada"]["desde"], "2026-11-28T15:59:52-03:00")
+        self.assertEqual(r["estado_stop"], "EN_VENTANA")
 
     def test_manual_tiene_prioridad_pero_igual_devuelve_ruta(self):
         r = calcular_salida(entrada(tiempo_viaje_min_opcional=200), obtener_ruta=osrm_ok)
