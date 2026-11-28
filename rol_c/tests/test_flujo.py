@@ -14,7 +14,7 @@ from telegram import CallbackQuery, Chat, Location, Message, MessageEntity, Upda
 from telegram.ext import ExtBot
 
 from bot import textos
-from bot.catalogo import AR, TERMINALES, franjas
+from bot.catalogo import AR, LOCALIDADES, TERMINALES, franjas
 from bot.main import construir
 
 enviado: list[str] = []
@@ -58,31 +58,66 @@ async def main():
         assert textos.ERROR not in salida, salida
         return salida
 
-    for boton, color in zip(TERMINALES, ["🟢", "🟡", "🔴"]):
+    for pueblo in LOCALIDADES:
         await manda("/start jurado")
-        await manda(textos.BTN_EJEMPLO)
-        await manda(boton)
-        assert color in await manda(list(franjas())[0])
-    assert "Directa" in await manda(cb="ruta:segura")
+        await manda(pueblo)
+        await manda(list(TERMINALES)[0])
+        await manda(textos.BTN_MANANA)
+        assert f"Desde {pueblo.split(' ', 1)[1]}" in await manda(
+            next(k for k in franjas() if k.startswith("🌅")))
+    assert "Directa" in await manda(cb="ruta:comparar")
+    # día y después franja
+    await manda("/start")
+    await manda(list(LOCALIDADES)[0])
+    assert textos.PIDE_DIA in await manda(list(TERMINALES)[0])
+    assert textos.PIDE_TURNO in await manda(textos.BTN_MANANA)
+    assert "Turno 06:00–08:00" in await manda("🌅 Mañana 06–08")
+    # probar otra hora con una franja lejana, para que no dependa del reloj
+    await manda("/start")
+    await manda(list(LOCALIDADES)[0])
+    await manda(list(TERMINALES)[0])
+    await manda(textos.BTN_MANANA)
+    await manda(next(k for k in franjas() if k.startswith("🌅")))
     assert "Turno" in await manda(cb="hora:-60")
     assert "Convoy" in await manda(cb="convoy")
     assert "Parada" in await manda(textos.BTN_PARADA)
     await manda(textos.BTN_REPORTAR)
-    assert "no quedó registrado" in await manda(cb="ataque:boquilleo")
-    assert "Ubicación actualizada" in await manda(loc=Location(-60.9, -33.0))
+    assert "Tocá Mi ubicación" in await manda(cb="ataque:boquilleo")
+    assert "no quedó registrado" in await manda(loc=Location(-60.9, -33.0))
+    assert "no quedó registrado" in await manda(cb="ataque:piedras")  # GPS reciente
+    # aviso de salida
+    await manda("/start")
+    await manda(list(LOCALIDADES)[0])
+    await manda(list(TERMINALES)[0])
+    await manda(textos.BTN_MANANA)
+    await manda(next(k for k in franjas() if k.startswith("🌅")))
+    assert "te escribo" in await manda(cb="avisar")
+    await manda(cb="avisar")
+    assert len([j for j in app.job_queue.jobs() if j.name == "salida:5"]) == 1
+    # franja a la que ya no se llega: lo dice
+    await manda("/start")
+    await manda(list(LOCALIDADES)[0])
+    await manda(list(TERMINALES)[0])
+    await manda(textos.BTN_MANANA)
+    ya = dt.datetime.now(AR).replace(microsecond=0)
+    app.user_data[5]["franjas"] = {"🕑 ya": (ya.isoformat(), (ya + dt.timedelta(hours=2)).isoformat())}
+    assert textos.SALIDA_PASADA in await manda("🕑 ya")
+    # fuera de la conversación el bot igual contesta
+    assert textos.NO_ENTENDI in await manda("hola")
     # motor real caído: avisa y no muestra ningún ejemplo
     os.environ.update(MOTOR_REAL="1", MOTOR_URL="http://127.0.0.1:9")
     await manda("/start")
-    await manda(textos.BTN_EJEMPLO)
+    await manda(list(LOCALIDADES)[0])
     await manda(list(TERMINALES)[0])
-    salida = await manda(list(franjas())[0])
+    await manda(textos.BTN_MANANA)
+    salida = await manda(next(k for k in franjas() if k.startswith("🌅")))
     assert textos.SIN_MOTOR in salida and "Turno" not in salida
     os.environ["MOTOR_REAL"] = "0"
     await manda("/start")
     assert textos.NO_ENTENDI in await manda("hola")
     assert textos.CANCELADO in await manda(textos.BTN_CANCELAR)
     f = franjas(dt.datetime(2026, 11, 28, 21, 30, tzinfo=AR))
-    assert len(f) == 4 and all("Mañana" in k for k in f)
+    assert len(f) == 9 and all("Mañana" in k for k in f)
     await app.shutdown()
     print("TODO OK")
 

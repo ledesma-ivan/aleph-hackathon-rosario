@@ -10,10 +10,10 @@ from telegram.ext import (Application, CallbackQueryHandler, ContextTypes, Comma
                           MessageHandler, filters)
 
 from . import textos
-from .callbacks import (callback_convoy, callback_hora, callback_ruta, parada_segura,
-                        callback_demo_a, callback_demo_b)
+from .callbacks import (callback_avisar, callback_convoy, callback_hora, callback_ruta,
+                        parada_segura, callback_demo_a, callback_demo_b)
 from .conversacion import conv_bajada
-from .reportes import boton_reportar, callback_ataque, ejemplo_o_dejar, ubicacion_suelta
+from .reportes import boton_reportar, boton_ubicacion, callback_ataque, ubicacion_suelta
 from .balanza import comando_balanza
 
 logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s", level=logging.INFO,
@@ -29,6 +29,10 @@ async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE):
         await update.effective_message.reply_text(textos.ERROR)
 
 
+async def sin_contexto(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.effective_message.reply_text(textos.NO_ENTENDI, reply_markup=textos.MENU)
+
+
 def construir(token: str) -> Application:
     app = Application.builder().token(token).build()
     # Botones del menú ANTES de la conversación: funcionan en cualquier estado
@@ -41,11 +45,14 @@ def construir(token: str) -> Application:
     app.add_handler(CallbackQueryHandler(callback_ruta, pattern="^ruta:"))
     app.add_handler(CallbackQueryHandler(callback_hora, pattern="^hora:"))
     app.add_handler(CallbackQueryHandler(callback_convoy, pattern="^convoy$"))
+    app.add_handler(CallbackQueryHandler(callback_avisar, pattern="^avisar$"))
+    app.add_handler(MessageHandler(filters.Text(
+        [textos.BTN_ULTIMA, textos.BTN_EJEMPLO, textos.BTN_NO_REPORTAR]), boton_ubicacion))
     app.add_handler(conv_bajada)
     # DESPUÉS: ubicaciones y botones que la conversación no tomó
     app.add_handler(MessageHandler(filters.LOCATION, ubicacion_suelta))
-    app.add_handler(MessageHandler(filters.Text([textos.BTN_DEJAR, textos.BTN_EJEMPLO]),
-                                   ejemplo_o_dejar))
+    # que el bot nunca quede mudo (p. ej. botones viejos después de 10 minutos)
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, sin_contexto))
     app.add_error_handler(on_error)
     return app
 

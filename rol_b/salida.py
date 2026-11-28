@@ -12,12 +12,16 @@ Entrada (dict, nombres del contrato con Front):
 Ruta: si el origen tiene coordenadas, se pide la ruta a OSRM (perfil automóvil del servidor
 público; un camión puede tardar más) y se devuelve en ruta_geojson como Feature LineString.
 
-Supuestos (PENDIENTES DE CONFIRMAR con Rol C):
+Reglas acordadas con el equipo (2026-11-28):
     - Llegada = salida + tiempo de viaje. Rango de llegada = [llegada, llegada + margen].
     - Hora sugerida = turno_inicio - tiempo de viaje (llega justo al abrir la franja,
       así la demora máxima tiene toda la ventana para absorberse).
-    - rango_llegada corresponde a hora_salida_probada si viene; si no, a la sugerida.
-    - estado_stop queda en null mientras falte la hora de cruce del anillo.
+    - rango_llegada y hora_cruce_anillo_30km corresponden a hora_salida_probada si viene;
+      si no, a la sugerida.
+    - Cruce del anillo: ver rol_b/anillo.py (centro en el muelle COFCO PGSM, radio 30 km).
+    - estado_stop: ver la regla STOP más abajo; queda en null si no hay hora de cruce.
+    - El bot reemplaza el texto "antes del inicio del turno" de motivo_alerta por su propio
+      aviso de espera (rol_c/bot/clientes.py): si se cambia esa frase, avisar a Rol C.
 """
 
 from __future__ import annotations
