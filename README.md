@@ -20,19 +20,21 @@ Desde la raíz del repositorio, con Python y uv instalados, ejecutá lo siguient
 
 ```powershell
 $env:BOT_TOKEN_INTERNO = [guid]::NewGuid().ToString()
-uv run --with-requirements requirements.txt uvicorn reportes:app
+uv run --with-requirements requirements.txt uvicorn reportes:app --port 8001
 ```
 
-Abrí la [documentación interactiva](http://127.0.0.1:8000/docs) para probar las consultas.
+El backend unificado se inicia en el puerto `8001`; abrí la [documentación interactiva](http://127.0.0.1:8001/docs) para probar las consultas.
 
 | Endpoint | Uso |
 | --- | --- |
 | `POST /salida` | Calcula la hora de salida, el cruce del anillo de 30 km, el rango de llegada y el estado STOP. Ver [Cálculo de salida](#cálculo-de-salida-post-salida). Requiere conexión a Internet si el tiempo sale de OSRM. |
 | `GET /ruta/rafaela-cofco-pgsm` | Devuelve `geometria` (GeoJSON) y `duration` (segundos) del mismo recorrido de automóvil de OSRM entre Rafaela y el muelle COFCO PGSM. Requiere conexión a Internet. |
 | `POST /ruta/antecedentes` | Recibe una lista de objetos con `localidad` y `corredor` y consulta los antecedentes por nombre. |
-| `POST /reportes` | Recibe `evento_id` (UUID), `corredor` y `tipo` (`ataque` o `zona_oscura`). El bot debe enviar `Authorization: Bearer <BOT_TOKEN_INTERNO>` y conservar el UUID al reintentar. |
+| `POST /reportes` | Recibe `evento_id` (UUID), `lat`, `lon`, `tipo` (`boquilleo`, `piedras`, `seguimiento`, `otro`, `ataque` o `zona_oscura`) y `origen`. Requiere `Authorization: Bearer <BOT_TOKEN_INTERNO>`. |
+| `POST /reportes/balanza` | Registra `evento_id`, `kg_carta`, `kg_balanza` y ubicación opcional como control pendiente. Requiere el mismo token. |
+| `GET /reportes/pendientes` | Devuelve hasta 50 reportes pendientes con ubicación y estado. Requiere el mismo token interno. |
 
-Los avisos se guardan en SQLite, por defecto en `reportes.sqlite3`. La variable `REPORTES_DB` permite elegir otro archivo. La [base de incidentes publicados](data/incidentes.csv) conserva la fecha del hecho, la fuente y la precisión geográfica disponible.
+Los avisos se guardan en SQLite, por defecto en `reportes.sqlite3` junto al backend. La variable `REPORTES_DB` permite elegir otro archivo. Los reportes de Telegram usan un UUID estable para que los reintentos no dupliquen filas. La [base de incidentes publicados](data/incidentes.csv) conserva la fecha del hecho, la fuente y la precisión geográfica disponible.
 
 ## Cálculo de salida (`POST /salida`)
 
@@ -60,4 +62,6 @@ En la prueba Rafaela → COFCO PGSM, el recorrido de 223,9 km atravesó la comun
 
 La referencia de destino es el muelle. El municipio publicó el acceso camionero por Bulevar América y Vucetich hasta la playa. Falta confirmar el portón y validar el itinerario pesado. [Ficha de la terminal](https://www.argentina.gob.ar/economia/agencia-nacional-de-puertos-y-navegacion/puertos/cofco-argentina-sa-pgsm) · [Circuito publicado](https://www.mpgsm.gob.ar/de-grandis-abordo-la-logistica-de-ingreso-y-egreso-de-camiones-en-puerto-de-cara-a-la-cosecha-gruesa/)
 
-El mapa Leaflet, el cliente Telegram, el cálculo de ventana STOP y la integración meteorológica con Open-Meteo forman parte de la demo prevista.
+Abrí el mapa del bot en [http://127.0.0.1:8000](http://127.0.0.1:8000) con su servidor en marcha. El panel muestra el antecedente de Pueblo Andino para Rafaela → COFCO con fecha, fuente y el área de referencia. El campo `riesgo_boquilleo` indica cobertura documental (`CON_ANTECEDENTES` o `SIN_DATOS`). Los polígonos representan localidades.
+
+El panel de avisos consulta los reportes autenticados cada tres segundos. Los reportes se guardan en SQLite y aparecen como pendientes de verificación; el mapa los vuelve a cargar después de reiniciar.

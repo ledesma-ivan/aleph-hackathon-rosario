@@ -67,8 +67,9 @@ class TestSalida(unittest.TestCase):
 
     def test_campos_pendientes_en_null(self):
         r = calcular_salida(entrada())
-        for campo in ("hora_cruce_anillo_30km", "parada_segura", "ruta_geojson",
-                      "riesgo_boquilleo", "puntos_riesgo_ruta"):
+        self.assertEqual(r["riesgo_boquilleo"], "SIN_DATOS")
+        self.assertEqual(r["puntos_riesgo_ruta"], [])
+        for campo in ("hora_cruce_anillo_30km", "parada_segura", "ruta_geojson"):
             self.assertIsNone(r[campo], campo)
 
     def test_errores_de_entrada(self):

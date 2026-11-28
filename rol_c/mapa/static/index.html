@@ -21,6 +21,8 @@
   .botones button{flex:1 1 30%;font:inherit;font-size:15px;font-weight:700;padding:10px 4px;border:2px solid var(--verde);background:#fff;color:var(--verde);border-radius:8px;cursor:pointer}
   .botones button.activa{background:var(--verde);color:#fff}
   .tarjeta{background:#fff;border-radius:12px;padding:12px 16px;box-shadow:0 2px 8px #0002;font-size:21px}
+  #kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 16px;background:#f3ead2}
+  #kpis strong{display:block;font-size:24px;color:var(--verde)} #kpis span{font-size:13px}
   .tarjeta h2{margin:0 0 6px;font-size:17px;text-transform:uppercase;color:#555}
   .tarjeta div{margin:4px 0}
   .contador{font-size:56px;font-weight:800;color:#a3447a;line-height:1}
@@ -61,44 +63,8 @@
   .oscuro path.anillo{stroke:#4ade80}
   #mapa-caja{position:relative;min-height:0}
   #mapa-caja #map{position:absolute;inset:0}
-  #franja{position:absolute;top:0;left:0;right:0;z-index:1000;background:#a3447a;color:#fff;font-size:30px;font-weight:800;text-align:center;padding:14px;display:none}
+  #franja{position:absolute;top:0;left:0;right:0;z-index:1000;background:#a3447a;color:#fff;font-size:24px;font-weight:800;text-align:center;padding:10px;display:none}
   #franja.visible{display:block}
-  aside{gap:8px;padding:12px}
-  .tarjeta{padding:10px 14px}
-  .tarjeta .hora{font-size:84px}
-  .tarjeta .rotulo{margin-top:4px}
-  .tarjeta .dia{margin-bottom:4px}
-  .tarjeta .estado{margin:4px 0}
-  .reportes .contador{font-size:44px}
-  .reportes ul{margin-top:4px;font-size:16px}
-  .reportes li{padding:3px 0}
-  .botones{gap:4px}
-  .botones button{flex:1 1 auto;font-size:13px;padding:5px 8px;border-width:1px;border-radius:16px}
-  /* Encabezado */
-  header{position:relative;overflow:hidden;gap:28px;padding:10px 24px;border:0;
-    background:radial-gradient(circle at 12% 0%,#1f7a4a88,transparent 45%),radial-gradient(circle at 88% 120%,#f5b30133,transparent 40%),linear-gradient(100deg,#06130d,#0c2a1b 55%,#07160f)}
-  header::before{content:"";position:absolute;inset:0;pointer-events:none;
-    background-image:linear-gradient(#7dffb312 1px,transparent 1px),linear-gradient(90deg,#7dffb312 1px,transparent 1px);background-size:28px 28px}
-  header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;
-    background:linear-gradient(90deg,#22e58a,#f5b301 45%,#22e58a);box-shadow:0 0 14px #f5b301aa}
-  header>*{position:relative}
-  .marca{display:flex;align-items:center;gap:12px}
-  .marca svg{width:48px;height:48px;filter:drop-shadow(0 0 8px #22e58a88)}
-  .marca .hex{fill:#0f3b27;stroke:#22e58a;stroke-width:2}
-  .marca .camino{fill:none;stroke:#f5b301;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:5 5}
-  .marca circle{fill:#fff}
-  .marca circle.meta{fill:#f5b301}
-  header h1{font-size:34px;font-weight:800;letter-spacing:.5px;text-transform:uppercase}
-  header h1 span{background:linear-gradient(90deg,#ffd35c,#f5b301);-webkit-background-clip:text;background-clip:text;color:transparent}
-  header p{font-size:17px;line-height:1.35;color:#b9d8c8;border-left:2px solid #22e58a66;padding-left:18px}
-  header p b{color:#fff;font-size:20px}
-  .vivo{margin-left:auto;display:flex;align-items:center;gap:9px;font-size:14px;font-weight:800;letter-spacing:2px;color:#c9ffe2;
-    border:1px solid #22e58a77;border-radius:30px;padding:8px 16px;background:#22e58a14;white-space:nowrap}
-  .vivo i{width:10px;height:10px;border-radius:50%;background:#22e58a;box-shadow:0 0 10px #22e58a;animation:pulso 1.6s ease-in-out infinite}
-  @keyframes pulso{50%{opacity:.25}}
-  @media (prefers-reduced-motion:reduce){.vivo i{animation:none}}
-  @media (max-width:1100px){header p{display:none}}
-  /* Panel derecho: todo a la vista, el tamaño sigue la altura de la pantalla */
   aside{gap:6px;padding:8px 10px}
   .tarjeta{padding:6px 12px;font-size:16px;border-radius:10px}
   .tarjeta h2{font-size:13px;margin:0 0 2px}
@@ -118,7 +84,32 @@
   .botones button{font-size:12px;padding:3px 7px}
   #casos{margin:0;font-size:13px}
   #casos li{padding:2px 0}
+  #kpis{gap:4px;padding:5px 10px}
+  #kpis strong{font-size:18px}
+  #kpis span{font-size:11px}
   footer{font-size:12px;padding:3px 24px}
+  header{position:relative;overflow:hidden;gap:20px;padding:8px 18px;border:0;
+    background:radial-gradient(circle at 12% 0%,#1f7a4a88,transparent 45%),radial-gradient(circle at 88% 120%,#f5b30133,transparent 40%),linear-gradient(100deg,#06130d,#0c2a1b 55%,#07160f)}
+  header::before{content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:linear-gradient(#7dffb312 1px,transparent 1px),linear-gradient(90deg,#7dffb312 1px,transparent 1px);background-size:28px 28px}
+  header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;
+    background:linear-gradient(90deg,#22e58a,#f5b301 45%,#22e58a);box-shadow:0 0 14px #f5b301aa}
+  header>*{position:relative}
+  .marca{display:flex;align-items:center;gap:12px}
+  .marca svg{width:42px;height:42px;filter:drop-shadow(0 0 8px #22e58a88)}
+  .marca .hex{fill:#0f3b27;stroke:#22e58a;stroke-width:2}
+  .marca .camino{fill:none;stroke:#f5b301;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:5 5}
+  .marca circle{fill:#fff}.marca circle.meta{fill:#f5b301}
+  header h1{font-size:30px;font-weight:800;letter-spacing:.5px;text-transform:uppercase}
+  header h1 span{background:linear-gradient(90deg,#ffd35c,#f5b301);-webkit-background-clip:text;background-clip:text;color:transparent}
+  header p{font-size:15px;line-height:1.35;color:#b9d8c8;border-left:2px solid #22e58a66;padding-left:14px}
+  header p b{color:#fff;font-size:18px}
+  .vivo{margin-left:auto;display:flex;align-items:center;gap:9px;font-size:12px;font-weight:800;letter-spacing:2px;color:#c9ffe2;
+    border:1px solid #22e58a77;border-radius:30px;padding:7px 12px;background:#22e58a14;white-space:nowrap}
+  .vivo i{width:9px;height:9px;border-radius:50%;background:#22e58a;box-shadow:0 0 10px #22e58a;animation:pulso 1.6s ease-in-out infinite}
+  @keyframes pulso{50%{opacity:.25}}
+  @media (prefers-reduced-motion:reduce){.vivo i{animation:none}}
+  @media (max-width:1100px){header p{display:none}}
 </style>
 </head>
 <body>
@@ -134,35 +125,45 @@
   <p><b>Llegá a puerto con toda la carga.</b><br>El Stop 5.0 dice cuándo descargar. Nosotros, cuándo salir.</p>
   <div class="vivo"><i></i>MAPA EN VIVO</div>
 </header>
+<section id="kpis" aria-label="Indicadores"><div><strong>—</strong><span>Camiones activos</span></div><div><strong>—</strong><span>Alertas en vivo</span></div><div><strong>—</strong><span>Toneladas protegidas</span></div></section>
 <main>
   <div id="mapa-caja"><div id="map"></div><div id="franja" role="status" aria-live="polite"></div></div>
   <aside>
     <div class="tarjeta" id="comparacion"></div>
-    <div class="tarjeta reportes">
-      <h2>Reportes sin verificar</h2>
-      <span class="contador" id="total">0</span>
-      <ul id="ultimos"></ul>
+    <div class="tarjeta" id="antecedentes" role="status" aria-live="polite">
+      <h2>Antecedente Rafaela → COFCO</h2><div>Consultando antecedentes del recorrido…</div>
     </div>
+    <div class="tarjeta" id="impacto"><h2>Impacto STOP y carga</h2><div>Esperando un plan con horario verificable.</div><div>Carga documentada en fuentes: consultando…</div><div>Conversión a pesos: sin precio y fecha verificables.</div></div>
     <div class="botones" id="botones"></div>
+    <div class="tarjeta reportes">
+      <h2>Reportes sin verificar</h2><span class="contador" id="total">0</span><ul id="ultimos"></ul>
+    </div>
     <div class="tarjeta">
       <h2>Antecedentes publicados</h2>
       <ul id="casos"></ul>
     </div>
   </aside>
 </main>
-<footer>Prototipo de hackatón. Ruta de automóvil, no validada para camiones. Robos publicados ubicados en el centro de cada localidad. Anillo de 30 km aproximado.</footer>
+<footer>Demo local. Ubicaciones de incidentes aproximadas. Parada y convoy por verificar/simulados; camiones y toneladas protegidas sin telemetría. Anillo de 30 km aproximado.</footer>
 <script>
 if (new URLSearchParams(location.search).get('tema') === 'oscuro') document.body.classList.add('oscuro');
-const TIPOS = {boquilleo:'🌾 Boquilleo', piedras:'🚧 Piedras', seguimiento:'🚗 Seguimiento', otro:'❓ Otro'};
+const TIPOS = {boquilleo:'🌾 Boquilleo', piedras:'🪨 Piedras', seguimiento:'🚗 Seguimiento', otro:'❓ Otro', balanza:'⚖️ Control de balanza'};
+const RIESGO = {
+  bajo:  {color:'#009E73', weight:6, dashArray:null},
+  medio: {color:'#E69F00', weight:7, dashArray:'12 8'},
+  alto:  {color:'#D55E00', weight:9, dashArray:'4 8'}
+};
 const $ = id => document.getElementById(id);
 const el = (tag, texto) => { const e = document.createElement(tag); e.textContent = texto; return e; };
 
 const map = L.map('map', {zoomControl:false, zoomSnap:0.25}).setView([-32.9, -60.9], 10);
 const capaRuta = L.layerGroup().addTo(map);
-map.createPane('terminal').style.zIndex = 450;  // COFCO por encima de rutas y robos
 let terminales = {}, terminal = null, version = -1, vistaGeneral = null;
 let rutas = {};
 const lineasBase = {};
+const capaAntecedentes = L.layerGroup().addTo(map);
+const capaIncidentes = L.layerGroup().addTo(map);
+map.createPane('terminal').style.zIndex = 450;  // COFCO por encima de rutas y robos
 
 const leyenda = L.control({position:'bottomleft'});
 leyenda.onAdd = () => {
@@ -180,7 +181,89 @@ function marcador(lat, lon, texto, color){
     .bindTooltip(el('span', texto), {permanent:true, direction:'top', offset:[0,-8], className:'etiqueta'}).addTo(capaRuta);
 }
 
-// Solo se dibuja la ruta que calculó el motor para la consulta del bot
+async function mostrarAntecedenteRafaela(){
+  const panel = $('antecedentes');
+  try{
+    const respuesta = await fetch('/api/antecedentes/rafaela-cofco-pgsm');
+    if (!respuesta.ok) throw new Error(respuesta.status);
+    const datos = await respuesta.json();
+    const evidencia = datos.antecedentes || {};
+    const casos = [...(evidencia.antecedentes_locales || []), ...(evidencia.tramos_criticos || [])];
+    panel.replaceChildren(el('h2', 'Antecedente Rafaela → COFCO'));
+    if (datos.procedencia_datos === 'demo_local'){
+      panel.append(el('div', 'Datos de demo local; no confirma la ruta Rafaela → COFCO.'));
+    } else if (datos.procedencia_datos === 'cache'){
+      panel.append(el('div', 'Antecedente en caché; el backend no respondió.'));
+    }
+    if (!casos.length){
+      panel.append(el('div', 'Sin antecedentes coincidentes en la base.'));
+    }
+    for (const caso of casos){
+      const fila = el('div');
+      const fecha = (caso.fecha_hecho || '').split('-').reverse().join('/');
+      fila.append(el('strong', `${caso.localidad} · ${fecha}`));
+      fila.append(el('div', `Precisión: ${caso.precision_geografica}.`));
+      if (caso.fuente_url){
+        const fuente = el('a', 'Ver fuente');
+        fuente.href = caso.fuente_url;
+        fuente.target = '_blank';
+        fuente.rel = 'noopener noreferrer';
+        fila.append(fuente);
+      }
+      panel.append(fila);
+    }
+
+    const limitesRespuesta = await fetch('/api/limites');
+    if (!limitesRespuesta.ok) throw new Error(limitesRespuesta.status);
+    const limites = await limitesRespuesta.json();
+    const localidades = new Set(casos.map(caso => caso.localidad));
+    L.geoJSON(limites, {
+      filter: f => localidades.has(f.properties.nam),
+      style: {color:'#946012', weight:3, fillColor:'#f5b301', fillOpacity:.2},
+      onEachFeature: (f, capa) => capa.bindTooltip(el('span', `${f.properties.nam} · antecedente`))
+    }).addTo(capaAntecedentes);
+    if (datos.geometria){
+      const ruta = L.geoJSON(datos.geometria, {style:{color:'#14532d', weight:5, opacity:.85}})
+        .addTo(capaAntecedentes);
+      map.fitBounds(ruta.getBounds(), {padding:[35,35]});
+    }
+  }catch(e){
+    panel.replaceChildren(el('h2', 'Antecedente Rafaela → COFCO'),
+      el('div', 'No se pudieron cargar los antecedentes.'));
+    console.warn('No se pudieron cargar los antecedentes de Rafaela → COFCO', e);
+  }
+}
+
+async function mostrarImpacto(){
+  try{
+    const [k, casos, activa] = await Promise.all([
+      fetch('/api/kpis').then(r=>r.json()), fetch('/api/evidencia').then(r=>r.json()),
+      fetch('/api/activa').then(r=>r.json())
+    ]);
+    const valores = [k.camiones_activos == null ? 'Sin datos' : k.camiones_activos,
+      k.alertas_en_vivo, k.toneladas_protegidas == null ? 'Sin datos' : k.toneladas_protegidas];
+    [...$('kpis').children].forEach((c,i)=>c.querySelector('strong').textContent=valores[i]);
+    const caja=$('impacto');
+    const stop = activa.estado_stop === 'EN_VENTANA'
+      ? `Multa STOP 5.0 evitada · ingreso dentro de las 2 hs permitidas; cruce ${activa.cruce?.slice(11,16) || 'sin datos'} (estimado).`
+      : activa.estado_stop ? `STOP: ${activa.estado_stop.replaceAll('_',' ')} · cruce estimado ${activa.cruce?.slice(11,16) || 'sin datos'}.`
+      : 'STOP: sin planificación activa.';
+    caja.replaceChildren(el('h2','Impacto STOP y carga'),
+      el('div',`${stop} Entrada al anillo permitida dentro de las 2 hs previas al turno.`),
+      el('div',`Carga robada documentada: ${k.kilos_en_incidentes_documentados.toLocaleString('es-AR')} kg (fuente publicada).`),
+      el('div','Conversión a pesos: sin precio y fecha verificables.'));
+    capaIncidentes.clearLayers();
+    for(const caso of casos){
+      const texto = `${caso.corredor || caso.localidad} · ${caso.fecha_hecho} · ${caso.descripcion || 'incidente publicado'} · ubicación de referencia (${caso.precision_geografica})`;
+      const popup=el('span',texto); const fuente=el('a','Ver fuente');
+      fuente.href=caso.fuente_url; fuente.target='_blank'; fuente.rel='noopener noreferrer';
+      const contenido=el('div',''); contenido.append(popup,document.createElement('br'),fuente);
+      L.circleMarker([caso.lat,caso.lon],{radius:11,color:'#b42318',fillColor:'#ef4444',fillOpacity:.85})
+       .bindPopup(contenido).addTo(capaIncidentes);
+    }
+  }catch(e){console.warn('No se pudo cargar el impacto',e);}
+}
+
 async function mostrar(t, activa){
   const real = activa?.ruta ? activa : null;
   terminal = t;
@@ -301,6 +384,7 @@ async function seguirBot(){
     if (a.version !== version){
       const t = !a.consulta && version === -1 ? (new URLSearchParams(location.search).get('t') || a.terminal) : a.terminal;
       await mostrar(t, t === a.terminal ? a : null);
+      await mostrarImpacto();
       version = a.version;
     }
   }catch(e){ console.warn(e); }
@@ -310,14 +394,13 @@ async function seguirBot(){
 let ultimoId = 0, primeraCarga = true;
 const reportes = [];
 const opacidad = ts => Math.max(.35, .95 - (Date.now() - Date.parse(ts)) / 3.6e6 * .1) || .6;
-
 let franjaTimer = null;
 function avisarReporte(x){
-  const f = $('franja');
-  f.textContent = `🚨 Nuevo reporte · ${(TIPOS[x.tipo] || TIPOS.otro).replace(/^\S+ /, '')} · sin verificar`;
-  f.classList.add('visible');
+  const franja = $('franja');
+  franja.textContent = `🚨 Nuevo reporte · ${(TIPOS[x.tipo] || TIPOS.otro).replace(/^\S+ /, '')} · sin verificar`;
+  franja.classList.add('visible');
   clearTimeout(franjaTimer);
-  franjaTimer = setTimeout(() => f.classList.remove('visible'), 6000);
+  franjaTimer = setTimeout(() => franja.classList.remove('visible'), 6000);
 }
 
 async function poll(){
@@ -328,7 +411,8 @@ async function poll(){
       const jurado = x.origen === 'jurado';
       const m = L.circleMarker([x.lat, x.lon], {radius: jurado ? 16 : 11, color:'#CC79A7', fillColor:'#CC79A7',
         weight:3, className: primeraCarga ? '' : 'reporte-nuevo'}).addTo(map);
-      m.bindTooltip(el('span', `🚨 ${TIPOS[x.tipo] || TIPOS.otro} (sin verificar)`));
+      const detalleBalanza = x.tipo === 'balanza' ? ` · faltante ${Number(x.faltante_kg||0).toLocaleString('es-AR')} kg (${Number(x.faltante_pct||0).toFixed(1)}%)` : '';
+      m.bindTooltip(el('span', `🚨 ${TIPOS[x.tipo] || TIPOS.otro}${detalleBalanza} (sin verificar)`));
       reportes.push({x, m});
       ultimoId = Math.max(ultimoId, x.id);
       if (!primeraCarga){ map.flyTo([x.lat, x.lon], 11, {duration:1}); avisarReporte(x); }
@@ -337,7 +421,7 @@ async function poll(){
     primeraCarga = false;
     $('total').textContent = reportes.length;
     $('ultimos').replaceChildren(...reportes.slice(-4).reverse().map(({x}) =>
-      el('li', `${TIPOS[x.tipo] || TIPOS.otro} · ${new Date(x.ts).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${x.origen === 'jurado' ? ' · jurado' : ''}`)));
+      el('li', `${TIPOS[x.tipo] || TIPOS.otro}${x.tipo === 'balanza' ? ` · ${Number(x.faltante_kg||0).toLocaleString('es-AR')} kg (${Number(x.faltante_pct||0).toFixed(1)}%)` : ''} · ${new Date(x.ts).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${x.origen === 'jurado' ? ' · jurado' : ''}`)));
   }catch(e){ console.warn('poll falló, reintento', e); }
   finally{ clearTimeout(t); setTimeout(poll, 3000); }
 }
@@ -392,6 +476,8 @@ async function iniciar(){
   await cargarRutas();
   await mostrarAntecedentes();
   await seguirBot();
+  await mostrarAntecedenteRafaela();
+  await mostrarImpacto();
   const loc = new URLSearchParams(location.search).get('loc');
   if (rutas[loc]) verLocalidad(loc);
   poll();

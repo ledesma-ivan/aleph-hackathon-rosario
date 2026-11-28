@@ -6,14 +6,15 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from telegram import Update
-from telegram.ext import (Application, CallbackQueryHandler, ContextTypes,
+from telegram.ext import (Application, CallbackQueryHandler, ContextTypes, CommandHandler,
                           MessageHandler, filters)
 
 from . import textos
 from .callbacks import (callback_avisar, callback_convoy, callback_hora, callback_ruta,
-                        parada_segura)
+                        parada_segura, callback_demo_a, callback_demo_b)
 from .conversacion import conv_bajada
 from .reportes import boton_reportar, boton_ubicacion, callback_ataque, ubicacion_suelta
+from .balanza import comando_balanza
 
 logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s", level=logging.INFO,
                     handlers=[logging.StreamHandler(),
@@ -37,6 +38,9 @@ def construir(token: str) -> Application:
     # Botones del menú ANTES de la conversación: funcionan en cualquier estado
     app.add_handler(MessageHandler(filters.Text([textos.BTN_REPORTAR]), boton_reportar))
     app.add_handler(MessageHandler(filters.Text([textos.BTN_PARADA]), parada_segura))
+    app.add_handler(MessageHandler(filters.Text([textos.BTN_DEMO_A]), callback_demo_a))
+    app.add_handler(MessageHandler(filters.Text([textos.BTN_DEMO_B]), callback_demo_b))
+    app.add_handler(CommandHandler("balanza", comando_balanza))
     app.add_handler(CallbackQueryHandler(callback_ataque, pattern="^ataque:"))
     app.add_handler(CallbackQueryHandler(callback_ruta, pattern="^ruta:"))
     app.add_handler(CallbackQueryHandler(callback_hora, pattern="^hora:"))

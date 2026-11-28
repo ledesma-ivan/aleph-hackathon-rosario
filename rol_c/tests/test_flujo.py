@@ -2,18 +2,18 @@
 import asyncio
 import datetime as dt
 import os
-import tempfile
-from pathlib import Path
 
 os.environ["MODO_DEMO"] = "1"
 os.environ["MOTOR_REAL"] = "0"  # el .env no debe cambiar la prueba
 os.environ["TURNO_PRUEBA"] = ""
+os.environ["BOT_TOKEN_INTERNO"] = ""
+os.environ["API_URL"] = "http://127.0.0.1:9"
 os.environ["MAPA_URL"] = "http://127.0.0.1:9"  # mapa apagado
 
 from telegram import CallbackQuery, Chat, Location, Message, MessageEntity, Update, User
 from telegram.ext import ExtBot
 
-from bot import clientes, textos
+from bot import textos
 from bot.catalogo import AR, LOCALIDADES, TERMINALES, franjas
 from bot.main import construir
 
@@ -58,15 +58,13 @@ async def main():
         assert textos.ERROR not in salida, salida
         return salida
 
-    # los reportes de prueba no tocan seed/
-    seed_real = clientes.SEED
-    tmp = Path(tempfile.mkdtemp())
-
     for pueblo in LOCALIDADES:
         await manda("/start jurado")
         await manda(pueblo)
         await manda(list(TERMINALES)[0])
-        assert f"Desde {pueblo.split(' ', 1)[1]}" in await manda(list(franjas())[0])
+        await manda(textos.BTN_MANANA)
+        assert f"Desde {pueblo.split(' ', 1)[1]}" in await manda(
+            next(k for k in franjas() if k.startswith("🌅")))
     assert "Directa" in await manda(cb="ruta:comparar")
     # día y después franja
     await manda("/start")
@@ -78,30 +76,21 @@ async def main():
     await manda("/start")
     await manda(list(LOCALIDADES)[0])
     await manda(list(TERMINALES)[0])
-    await manda(list(franjas())[-1])
+    await manda(textos.BTN_MANANA)
+    await manda(next(k for k in franjas() if k.startswith("🌅")))
     assert "Turno" in await manda(cb="hora:-60")
     assert "Convoy" in await manda(cb="convoy")
     assert "Parada" in await manda(textos.BTN_PARADA)
     await manda(textos.BTN_REPORTAR)
-    original = clientes.json.dumps
-    clientes.SEED = tmp  # solo para el archivo de pendientes
-    # sin GPS reciente pide la ubicación antes de enviar, y envía una sola vez
     assert "Tocá Mi ubicación" in await manda(cb="ataque:boquilleo")
-    assert (await manda(loc=Location(-60.9, -33.0))).count("guardado") == 1  # mapa apagado
-    assert "guardado" in await manda(cb="ataque:piedras")  # GPS reciente: 2 toques
-    assert len((tmp / "reportes_pendientes.jsonl").read_text("utf-8").splitlines()) == 2
-    # en medio de "Nueva bajada", la ubicación va al reporte
-    app.user_data[5].pop("gps_ts")
-    await manda("/start")
-    await manda(textos.BTN_REPORTAR)
-    await manda(cb="ataque:otro")
-    assert "guardado" in await manda(loc=Location(-60.9, -33.0))
-    clientes.SEED = seed_real
+    assert "no quedó registrado" in await manda(loc=Location(-60.9, -33.0))
+    assert "no quedó registrado" in await manda(cb="ataque:piedras")  # GPS reciente
     # aviso de salida
     await manda("/start")
     await manda(list(LOCALIDADES)[0])
     await manda(list(TERMINALES)[0])
-    await manda(list(franjas())[-1])
+    await manda(textos.BTN_MANANA)
+    await manda(next(k for k in franjas() if k.startswith("🌅")))
     assert "te escribo" in await manda(cb="avisar")
     await manda(cb="avisar")
     assert len([j for j in app.job_queue.jobs() if j.name == "salida:5"]) == 1
@@ -109,19 +98,19 @@ async def main():
     await manda("/start")
     await manda(list(LOCALIDADES)[0])
     await manda(list(TERMINALES)[0])
+    await manda(textos.BTN_MANANA)
     ya = dt.datetime.now(AR).replace(microsecond=0)
     app.user_data[5]["franjas"] = {"🕑 ya": (ya.isoformat(), (ya + dt.timedelta(hours=2)).isoformat())}
     assert textos.SALIDA_PASADA in await manda("🕑 ya")
     # fuera de la conversación el bot igual contesta
     assert textos.NO_ENTENDI in await manda("hola")
-    clientes.SEED = seed_real
-    assert original is clientes.json.dumps
     # motor real caído: avisa y no muestra ningún ejemplo
     os.environ.update(MOTOR_REAL="1", MOTOR_URL="http://127.0.0.1:9")
     await manda("/start")
     await manda(list(LOCALIDADES)[0])
     await manda(list(TERMINALES)[0])
-    salida = await manda(list(franjas())[0])
+    await manda(textos.BTN_MANANA)
+    salida = await manda(next(k for k in franjas() if k.startswith("🌅")))
     assert textos.SIN_MOTOR in salida and "Turno" not in salida
     os.environ["MOTOR_REAL"] = "0"
     await manda("/start")

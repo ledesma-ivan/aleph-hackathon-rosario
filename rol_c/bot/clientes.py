@@ -132,6 +132,15 @@ async def consultar_motor(lat, lon, terminal, turno_ini, turno_fin,
     return _mock_motor(terminal, turno_ini, turno_fin, hora_probada)
 
 
+def consultar_motor_demo(terminal: str, turno_ini: str, turno_fin: str,
+                         hora_probada: str) -> dict:
+    """Plan local determinista para los botones de escenario; no llama servicios externos."""
+    plan = _mock_motor(terminal, turno_ini, turno_fin, hora_probada)
+    plan["procedencia_datos"] = "demo_local"
+    plan["clima"] = "SIN_DATOS"
+    return plan
+
+
 async def avisar_terminal(terminal: str, plan: dict | None) -> str:
     """Le dice al mapa qué consulta mostrar (o que falló) y devuelve su código."""
     hora = datetime.now(timezone(timedelta(hours=-3))).strftime("%H:%M:%S")
@@ -142,22 +151,37 @@ async def avisar_terminal(terminal: str, plan: dict | None) -> str:
         json={"consulta": consulta, "fallida": plan is None, "ejemplo": bool(datos.get("es_ejemplo")),
               "ruta": datos.get("ruta_geojson"), "salida": datos.get("hora_sugerida_salida"),
               "cruce": datos.get("hora_cruce_anillo_30km"), "llegada": datos.get("rango_llegada"),
+              "evidencia": datos.get("puntos_riesgo_ruta", []),
+              "riesgo_boquilleo": datos.get("riesgo_boquilleo", "SIN_DATOS"),
+              "estado_stop": datos.get("estado_stop"),
+              "turno_inicio": datos.get("turno_inicio"),
               "desde": datos.get("desde"), "estado": datos.get("estado_stop"),
-              "salida_pasada": bool(datos.get("salida_pasada"))})
+              "salida_pasada": bool(datos.get("salida_pasada")),
+              "procedencia_datos": datos.get("procedencia_datos", "motor_real")})
     aviso = f"Consulta {consulta}"
     return aviso if confirmado else aviso + " · El mapa no confirmó la actualización."
 
 
-async def enviar_reporte(lat, lon, tipo, user_id, origen="telegram") -> bool:
-    """True si el reporte llegó a la API (o al mapa local)."""
-    payload = {"lat": lat, "lon": lon, "tipo": tipo, "origen": origen,
-               "user": str(user_id), "ts": datetime.now().astimezone().isoformat()}
-    if not _modo_demo() and await _post(
-            f"{_url('API_URL', 'http://127.0.0.1:8002')}/reportes", json=payload):
-        return True
-    if await _post(f"{_url('MAPA_URL', 'http://127.0.0.1:8000')}/api/demo/reporte",
-                   params={"lat": lat, "lon": lon, "tipo": tipo, "origen": origen}):
-        return True
-    with open(SEED / "reportes_pendientes.jsonl", "a", encoding="utf-8") as f:
-        f.write(json.dumps(payload, ensure_ascii=False) + "\n")
-    return False
+async def enviar_reporte(lat, lon, tipo, user_id, origen="telegram", evento_id=None) -> bool:
+    """Envía el reporte autenticado al backend SQLite; True solo si fue recibido."""
+    token = os.getenv("BOT_TOKEN_INTERNO", "")
+    if not token:
+        log.warning("No pude enviar el reporte: falta BOT_TOKEN_INTERNO")
+        return False
+    payload = {"evento_id": str(evento_id or uuid4()), "lat": lat, "lon": lon,
+               "tipo": tipo, "origen": origen, "usuario": str(user_id)}
+    return await _post(
+        f"{_url('API_URL', 'http://127.0.0.1:8001')}/reportes",
+        json=payload, headers={"Authorization": f"Bearer {token}"})
+
+
+async def enviar_balanza(datos: dict, evento_id: str, user_id: int, ubicacion=None) -> bool:
+    token = os.getenv("BOT_TOKEN_INTERNO", "")
+    if not token:
+        return False
+    payload = {"evento_id": evento_id, "kg_carta": datos["kg_carta"],
+               "kg_balanza": datos["kg_balanza"], "origen": f"telegram:{user_id}"}
+    if ubicacion:
+        payload.update(lat=ubicacion[0], lon=ubicacion[1])
+    return await _post(f"{_url('API_URL', 'http://127.0.0.1:8001')}/reportes/balanza",
+                       json=payload, headers={"Authorization": f"Bearer {token}"})

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import math
+from evidencia import cruce_geografico
 import sys
 from datetime import datetime, timedelta
 
@@ -173,6 +174,7 @@ def calcular_salida(entrada: dict, obtener_ruta=obtener_ruta_osrm) -> dict:
         if motivo:
             alertas.append(motivo)
     alertas.extend(avisos_ruta)
+    evidencia = cruce_geografico({"geometry": ruta["geometria"], "legs": ruta.get("legs", [{"steps": []}])}) if ruta else None
 
     return {
         "tiempo_viaje_min": math.ceil(segundos_viaje / 60),
@@ -183,8 +185,8 @@ def calcular_salida(entrada: dict, obtener_ruta=obtener_ruta_osrm) -> dict:
         "motivo_alerta": " | ".join(alertas) or None,
         "parada_segura": None,  # después de la integración
         "ruta_geojson": _feature_ruta(ruta) if ruta else None,
-        "riesgo_boquilleo": None,  # Rol A
-        "puntos_riesgo_ruta": None,  # Rol A
+        "riesgo_boquilleo": evidencia["estado"] if evidencia else "SIN_DATOS",
+        "puntos_riesgo_ruta": (evidencia["antecedentes_locales"] + evidencia["tramos_criticos"]) if evidencia else [],
     }
 
 

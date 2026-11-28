@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es-AR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Copiloto de Bajada a Puerto · Mapa</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f7ef;color:#19362f;font:1rem/1.5 Inter,system-ui,sans-serif}
+main{display:grid;grid-template-columns:minmax(19rem,25rem) 1fr;min-height:100vh}
+aside{padding:2rem}h1{font-size:2rem;line-height:1.1;margin:.5rem 0}h2{font-size:1.15rem;margin:2rem 0 .5rem}
+a{color:#17654e}#mapa{min-height:60vh;background:#dce5da}ul{padding-left:1.2rem}
+@media(max-width:750px){main{display:flex;flex-direction:column}aside{padding:1.2rem}#mapa{height:55vh}}
+</style>
+<main><aside><header>Copiloto de Bajada a Puerto<h1>Rafaela → COFCO PGSM</h1></header>
+<p>Viaje de demo · turno 14:00–16:00 · hora argentina</p>
+<p id="viaje" role="status">Consultando recorrido…</p>
+<h2>Antecedentes del recorrido</h2><div id="evidencia"></div>
+</aside><section id="mapa" aria-label="Mapa del recorrido y localidades con antecedentes"></section></main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const el = id => document.getElementById(id);
+async function json(url, options) {
+  const respuesta = await fetch(url, options);
+  if (!respuesta.ok) throw new Error(respuesta.status);
+  return respuesta.json();
+}
+async function viaje() {
+  const datos = await json('/salida', {method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({origen:'Rafaela',terminal:'COFCO_PGSM',turno_inicio:'2026-11-28T14:00:00-03:00',
+      turno_fin:'2026-11-28T16:00:00-03:00',margen_demora_min:30})});
+  el('viaje').textContent = 'Salida sugerida '+datos.hora_sugerida_salida.slice(11,16)+' · STOP estimado: '+(datos.estado_stop || 'sin evaluar');
+  const casos = datos.puntos_riesgo_ruta;
+  if (!casos.length) el('evidencia').textContent = 'SIN_DATOS · Sin antecedentes coincidentes en la base.';
+  for (const caso of casos) {
+    const p = document.createElement('p'), fuente = document.createElement('a');
+    const lugar = caso.precision_geografica === 'localidad' ? caso.localidad : caso.corredor+' · '+caso.localidad;
+    p.textContent = lugar+' · '+caso.fecha_hecho+' · Precisión: '+caso.precision_geografica+'. ';
+    fuente.href = caso.fuente_url; fuente.textContent = 'Ver fuente'; p.append(fuente); el('evidencia').append(p);
+  }
+  const mapa = L.map('mapa');
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(mapa);
+  const ruta = L.geoJSON(datos.ruta_geojson,{style:{color:'#14664a',weight:4}}).addTo(mapa);
+  mapa.fitBounds(ruta.getBounds(),{padding:[15,15]});
+  L.geoJSON(await json('/mapa/limites'),{filter:f=>casos.some(c=>c.localidad===f.properties.nam),
+    style:{color:'#946012',weight:2,fillOpacity:.12},
+    onEachFeature:(f,capa)=>capa.bindTooltip(f.properties.nam+' · área de referencia')}).addTo(mapa);
+}
+viaje().catch(()=>{el('mapa').textContent='No se pudo cargar el mapa del viaje. Recargá para reintentar.';
+  if(el('viaje').textContent.startsWith('Consultando')) el('viaje').textContent='Recorrido no disponible.';});
+</script></html>

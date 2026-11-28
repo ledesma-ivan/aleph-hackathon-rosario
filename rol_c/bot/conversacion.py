@@ -9,6 +9,7 @@ from . import textos
 from .callbacks import enviar_parada
 from .catalogo import LOCALIDADES, TERMINALES, TERMINALES_DATA, ahora, franjas
 from .clientes import MotorNoDisponible, avisar_terminal, consultar_motor
+from .paradas import seleccionar_parada
 from .reportes import anotar_gps, enviar_pendiente
 
 UBICACION, TERMINAL, TURNO = range(3)
@@ -108,6 +109,9 @@ async def elegir_turno(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
         return ConversationHandler.END
     plan["desde"] = context.user_data.get("desde")
     context.user_data.update(plan=plan, turno=turno, terminal_plan=terminal)
+    plan["turno_inicio"] = ini
+    if plan.get("estado_stop") == "MUY_TEMPRANO_MULTA":
+        plan["parada_segura"] = seleccionar_parada(plan, terminal)
     aviso = await avisar_terminal(terminal, plan)
     await update.message.reply_text(
         textos.resumen(plan, TERMINALES_DATA[terminal]["nombre"], ini, fin) + "\n" + aviso,
