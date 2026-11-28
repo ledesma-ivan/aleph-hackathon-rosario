@@ -27,11 +27,30 @@ Abrí la [documentación interactiva](http://127.0.0.1:8000/docs) para probar la
 
 | Endpoint | Uso |
 | --- | --- |
+| `POST /salida` | Calcula la hora de salida, el cruce del anillo de 30 km, el rango de llegada y el estado STOP. Ver [Cálculo de salida](#cálculo-de-salida-post-salida). Requiere conexión a Internet si el tiempo sale de OSRM. |
 | `GET /ruta/rafaela-cofco-pgsm` | Devuelve `geometria` (GeoJSON) y `duration` (segundos) del mismo recorrido de automóvil de OSRM entre Rafaela y el muelle COFCO PGSM. Requiere conexión a Internet. |
 | `POST /ruta/antecedentes` | Recibe una lista de objetos con `localidad` y `corredor` y consulta los antecedentes por nombre. |
 | `POST /reportes` | Recibe `evento_id` (UUID), `corredor` y `tipo` (`ataque` o `zona_oscura`). El bot debe enviar `Authorization: Bearer <BOT_TOKEN_INTERNO>` y conservar el UUID al reintentar. |
 
 Los avisos se guardan en SQLite, por defecto en `reportes.sqlite3`. La variable `REPORTES_DB` permite elegir otro archivo. La [base de incidentes publicados](data/incidentes.csv) conserva la fecha del hecho, la fuente y la precisión geográfica disponible.
+
+## Cálculo de salida (`POST /salida`)
+
+Código en [`rol_b/`](rol_b/). Pruebas: `python -m unittest discover -s tests`. Ejemplo de entrada: [`ejemplos/entrada_ejemplo.json`](ejemplos/entrada_ejemplo.json).
+
+**Entrada.** `origen` (`[lat, lon]` o `"Rafaela"`), `terminal` (`COFCO_PGSM`), `turno_inicio` y `turno_fin` en ISO 8601 con zona horaria (`2026-11-29T06:00:00-03:00`), `margen_demora_min`, `hora_salida_probada` (opcional) y `tiempo_viaje_min_opcional` (opcional: si viene, reemplaza el tiempo de OSRM y sirve de respaldo si OSRM falla).
+
+**Cómo calcula.**
+
+- **Tiempo de viaje:** ruta de OSRM desde el origen hasta el muelle COFCO PGSM, con perfil de automóvil. Un camión puede tardar más. Todavía no usa clima ni tránsito.
+- **Hora sugerida:** `turno_inicio` menos el tiempo de viaje, para llegar cuando abre la franja.
+- **Rango de llegada:** de la llegada a la llegada más `margen_demora_min`.
+- **Cruce del anillo de 30 km:** centro en el muelle COFCO PGSM. Se busca el punto donde la ruta entra por primera vez al círculo y la hora se estima según la proporción del recorrido hecha hasta ahí, suponiendo velocidad pareja.
+- **Estado STOP:** `MUY_TEMPRANO_MULTA` si cruza el anillo más de 2 h antes de `turno_inicio`; `TARDE_FUERA_TURNO` si llega después de `turno_fin` contando la demora máxima; `EN_VENTANA` en cualquier otro caso. Sin ruta no hay cruce: `estado_stop` queda en `null` y `motivo_alerta` empieza con `SIN_EVALUAR`.
+
+El rango de llegada, el cruce y el estado se calculan para `hora_salida_probada` si viene, o para la hora sugerida si no. `motivo_alerta` es `null` cuando no hay nada que avisar. Errores: 422 por entrada inválida (por ejemplo, fecha sin zona horaria o terminal fuera del catálogo) y 502 si OSRM no responde y no hay tiempo manual.
+
+En la prueba Rafaela → COFCO PGSM con turno de 20 a 22: 161 min de viaje, salida sugerida 17:19, cruce del anillo 19:33 y llegada 20:00–20:30, en ventana. El bot de Telegram mostró los mismos horarios.
 
 ## Alcance de la demo
 
