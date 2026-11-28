@@ -1,6 +1,18 @@
-# Copiloto de Bajada a Puerto
+# Copiloto de Bajada a Puerto (Complemento a STOP 5.0)
 
-**Track Logística · Aleph Hackathon Rosario.** El proyecto busca complementar el turno STOP con información para planificar la salida del camión y consultar antecedentes documentados durante el viaje al puerto.
+**Track Logística · Aleph Hackathon Rosario**
+
+Asistente en Telegram conectado a un mapa web en tiempo real para transportistas que llevan granos al Gran Rosario.
+
+## ¿Qué resuelve?
+
+Aunque STOP 5.0 asigna turno horario y controla el ingreso en un radio de 30 km, prohibiendo entrar más de dos horas antes, el chofer todavía tiene que decidir cuándo salir desde su localidad según el clima y el tránsito. También necesita saber si en su recorrido hubo robos de carga (boquilleo), un problema que genera pérdidas de cereal y demoras.
+
+## Cómo funciona el copiloto previsto
+
+- **Cálculo de salida y margen STOP 5.0.** El chofer ingresa origen, terminal y turno STOP. Con la ruta de OSRM y los datos de clima y luz solar de Open-Meteo, el copiloto estima cuándo conviene salir y avisa si cruzaría el anillo demasiado temprano o llegaría tarde a la terminal.
+- **Mapa de riesgo de boquilleo.** Combina antecedentes publicados en prensa entre 2023 y 2026 con las condiciones de luz y clima previstas para el viaje. Si el chofer viene adelantado, sugiere puntos de espera seguros.
+- **Alertas colaborativas en un toque.** Si un chofer detecta un corte, una zona oscura o un ataque, puede reportarlo desde Telegram para que los camiones que vienen atrás vean el aviso en el mapa.
 
 ## Probar el backend
 
