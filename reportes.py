@@ -14,7 +14,10 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 from shapely.geometry import shape
 
+from rol_b.api import router as router_salida
+
 app = FastAPI(title="Copiloto de Bajada a Puerto")
+app.include_router(router_salida)
 
 
 def cruce_geografico(ruta):
