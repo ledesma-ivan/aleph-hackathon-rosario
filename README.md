@@ -27,7 +27,7 @@ Abrí la [documentación interactiva](http://127.0.0.1:8000/docs) para probar la
 
 | Endpoint | Uso |
 | --- | --- |
-| `GET /ruta/rafaela-cofco-pgsm` | Obtiene de OSRM la geometría de automóvil entre el centro de Rafaela y el muelle COFCO PGSM. Requiere conexión a Internet. |
+| `GET /ruta/rafaela-cofco-pgsm` | Devuelve `geometria` (GeoJSON) y `duration` (segundos) del mismo recorrido de automóvil de OSRM entre Rafaela y el muelle COFCO PGSM. Requiere conexión a Internet. |
 | `POST /ruta/antecedentes` | Recibe una lista de objetos con `localidad` y `corredor` y consulta los antecedentes por nombre. |
 | `POST /reportes` | Recibe `evento_id` (UUID), `corredor` y `tipo` (`ataque` o `zona_oscura`). El bot debe enviar `Authorization: Bearer <BOT_TOKEN_INTERNO>` y conservar el UUID al reintentar. |
 

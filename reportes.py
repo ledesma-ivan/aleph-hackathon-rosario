@@ -71,7 +71,7 @@ def ruta_rafaela():
                 "porton_verificado": False,
                 "ruta_pesada_validada": False,
             },
-            "distancia_km": ruta["distance"] / 1000, "vias": vias,
+            "distancia_km": ruta["distance"] / 1000, "duration": ruta["duration"], "vias": vias,
             "geometria": ruta["geometry"], "ajustes_a_red": datos["waypoints"]}
 
 
