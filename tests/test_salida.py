@@ -11,7 +11,7 @@ from rol_b.salida import (
 def entrada(**cambios):
     base = {
         "origen": "Rosario centro",
-        "terminal": "TERM_01",
+        "terminal": "COFCO_PGSM",
         "turno_inicio": "2026-11-28T14:00:00-03:00",
         "turno_fin": "2026-11-28T16:00:00-03:00",
         "margen_demora_min": 30,
