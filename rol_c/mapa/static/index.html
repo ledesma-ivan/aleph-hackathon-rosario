@@ -110,6 +110,17 @@
   @keyframes pulso{50%{opacity:.25}}
   @media (prefers-reduced-motion:reduce){.vivo i{animation:none}}
   @media (max-width:1100px){header p{display:none}}
+  /* Todo en una pantalla: indicadores en una línea y textos largos en una franja bajo el mapa */
+  body{grid-template-rows:auto auto minmax(0,1fr) auto auto}
+  #kpis{display:flex;justify-content:space-around;gap:16px;padding:3px 12px}
+  #kpis div{display:flex;align-items:baseline;gap:6px}
+  #kpis strong{display:inline;font-size:16px}
+  #kpis span{font-size:12px}
+  #info{display:grid;grid-template-columns:1fr 2fr;gap:8px;padding:5px 8px}
+  #info .tarjeta{padding:4px 10px;margin:0;font-size:12px;line-height:1.3;max-height:82px;overflow:hidden}
+  #info .tarjeta h2{font-size:11px;margin:0 0 2px}
+  #info .tarjeta div,#info .tarjeta p,#info .tarjeta a{display:inline;margin:0 8px 0 0;font-size:12px}
+  #info .tarjeta h2+*{margin-top:0}
 </style>
 </head>
 <body>
@@ -130,10 +141,6 @@
   <div id="mapa-caja"><div id="map"></div><div id="franja" role="status" aria-live="polite"></div></div>
   <aside>
     <div class="tarjeta" id="comparacion"></div>
-    <div class="tarjeta" id="antecedentes" role="status" aria-live="polite">
-      <h2>Antecedente Rafaela → COFCO</h2><div>Consultando antecedentes del recorrido…</div>
-    </div>
-    <div class="tarjeta" id="impacto"><h2>Impacto STOP y carga</h2><div>Esperando un plan con horario verificable.</div><div>Carga documentada en fuentes: consultando…</div><div>Conversión a pesos: sin precio y fecha verificables.</div></div>
     <div class="botones" id="botones"></div>
     <div class="tarjeta reportes">
       <h2>Reportes sin verificar</h2><span class="contador" id="total">0</span><ul id="ultimos"></ul>
@@ -144,6 +151,12 @@
     </div>
   </aside>
 </main>
+<div id="info">
+    <div class="tarjeta" id="antecedentes" role="status" aria-live="polite">
+      <h2>Antecedente Rafaela → COFCO</h2><div>Consultando antecedentes del recorrido…</div>
+    </div>
+    <div class="tarjeta" id="impacto"><h2>Impacto STOP y carga</h2><div>Esperando un plan con horario verificable.</div><div>Carga documentada en fuentes: consultando…</div><div>Conversión a pesos: sin precio y fecha verificables.</div></div>
+</div>
 <footer>Demo local. Ubicaciones de incidentes aproximadas. Parada y convoy por verificar/simulados; camiones y toneladas protegidas sin telemetría. Anillo de 30 km aproximado.</footer>
 <script>
 if (new URLSearchParams(location.search).get('tema') === 'oscuro') document.body.classList.add('oscuro');
