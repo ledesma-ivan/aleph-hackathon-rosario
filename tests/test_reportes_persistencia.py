@@ -102,6 +102,11 @@ class TestReportesPersistencia(unittest.TestCase):
             respuesta = cliente.get("/reportes/pendientes")
         self.assertEqual(respuesta.status_code, 401)
 
+    def test_mapa_raiz_no_consulta_pendientes_sin_autenticacion_desde_el_navegador(self):
+        with TestClient(app) as cliente:
+            pagina = cliente.get("/mapa").text
+        self.assertNotIn("/reportes/pendientes", pagina)
+
 
 if __name__ == "__main__":
     unittest.main()

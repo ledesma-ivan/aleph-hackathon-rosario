@@ -15,7 +15,6 @@ a{color:#17654e}#mapa{min-height:60vh;background:#dce5da}ul{padding-left:1.2rem}
 <p>Viaje de demo · turno 14:00–16:00 · hora argentina</p>
 <p id="viaje" role="status">Consultando recorrido…</p>
 <h2>Antecedentes del recorrido</h2><div id="evidencia"></div>
-<h2>Avisos pendientes de verificación</h2><div id="avisos" role="status">Consultando avisos…</div>
 </aside><section id="mapa" aria-label="Mapa del recorrido y localidades con antecedentes"></section></main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -46,20 +45,6 @@ async function viaje() {
     style:{color:'#946012',weight:2,fillOpacity:.12},
     onEachFeature:(f,capa)=>capa.bindTooltip(f.properties.nam+' · área de referencia')}).addTo(mapa);
 }
-async function avisos() {
-  try {
-    const filas = await json('/reportes/pendientes',{cache:'no-store'});
-    const lista = document.createElement('ul');
-    for (const fila of filas) {
-      const li = document.createElement('li');
-      li.textContent = (fila.tipo==='ataque'?'Ataque reportado':'Zona oscura reportada')+' · '+fila.evento_id.slice(0,8);
-      lista.append(li);
-    }
-    el('avisos').replaceChildren(filas.length?lista:'Sin reportes pendientes.');
-  } catch { el('avisos').textContent='No se pudieron actualizar los avisos.'; }
-  setTimeout(avisos,3000);
-}
 viaje().catch(()=>{el('mapa').textContent='No se pudo cargar el mapa del viaje. Recargá para reintentar.';
   if(el('viaje').textContent.startsWith('Consultando')) el('viaje').textContent='Recorrido no disponible.';});
-avisos();
 </script></html>

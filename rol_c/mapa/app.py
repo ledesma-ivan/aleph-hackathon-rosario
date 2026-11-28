@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from shapely.geometry import MultiLineString, shape
 from .evidencia import cargar_incidentes, resumen_kpis
 
 load_dotenv()
@@ -29,6 +30,19 @@ _cache_antecedentes: dict | None = None
 _activa = {"terminal": "COFCO_PGSM", "version": 0, "ruta": None, "cruce": None,
            "evidencia": [], "riesgo_boquilleo": "SIN_DATOS", "estado_stop": None,
            "turno_inicio": None, "procedencia_datos": None}
+
+
+def _localidades_cruzadas(ruta_geojson: dict) -> list[str]:
+    lineas = [feature["geometry"]["coordinates"] for feature in ruta_geojson.get("features", [])
+              if feature.get("geometry", {}).get("type") == "LineString"]
+    if not lineas:
+        return []
+    ruta = MultiLineString(lineas)
+    limites = json.loads((DATA / "limites.geojson").read_text("utf-8"))
+    return sorted({
+        feature["properties"]["nam"] for feature in limites["features"]
+        if ruta.relate_pattern(shape(feature["geometry"]), "1********")
+    })
 
 
 def _agregar(lat: float, lon: float, tipo: str, origen: str, ts: str | None = None) -> dict:
@@ -82,19 +96,21 @@ async def antecedentes_rafaela_cofco():
             return {**_cache_antecedentes, "procedencia_datos": "cache"}
         motor = json.loads((SEED / "motor_COFCO_PGSM.json").read_text("utf-8"))
         publicados = cargar_incidentes()
+        ruta_demo = motor["rutas"]["segura"]["ruta_geojson"]
+        localidades = _localidades_cruzadas(ruta_demo)
         locales = [{"localidad": x["localidad"], "fecha_hecho": x["fecha_hecho"],
                     "fuente_url": x["fuente_url"], "precision_geografica": x["precision_geografica"],
                     "faltante_kg": x.get("faltante_kg"), "descripcion": x["descripcion"]} for x in publicados
-                   if x["precision_geografica"] == "localidad"]
-        tramos = [{"localidad": x["localidad"], "corredor": x["corredor"],
-                   "fecha_hecho": x["fecha_hecho"], "fuente_url": x["fuente_url"],
-                   "precision_geografica": x["precision_geografica"],
-                   "descripcion": x["descripcion"]} for x in publicados
-                  if x["precision_geografica"] == "corredor"]
-        return {"geometria": motor["rutas"]["segura"]["ruta_geojson"],
-                "antecedentes": {"antecedentes_locales": locales, "tramos_criticos": tramos,
-                                 "estado": "CON_ANTECEDENTES" if publicados else "SIN_DATOS"},
-                "procedencia_datos": "demo_local", "detalle_fallback": str(error)}
+                   if x["precision_geografica"] == "localidad" and x["localidad"] in localidades]
+        # El fixture no guarda nombres de calles; no se atribuyen incidentes de corredor.
+        tramos = []
+        antecedentes = {"antecedentes_locales": locales, "tramos_criticos": tramos,
+                        "estado": "CON_ANTECEDENTES" if locales else "SIN_DATOS"}
+        return {"geometria": ruta_demo,
+                "antecedentes": antecedentes,
+                "localidades_coincidentes": localidades,
+                "procedencia_datos": "demo_local",
+                "detalle_fallback": f"Backend no disponible; se muestra una ruta de demo local: {error}"}
 
 
 @app.get("/api/limites")

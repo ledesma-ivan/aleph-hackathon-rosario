@@ -127,14 +127,38 @@ class TestMapaIntegracion(unittest.TestCase):
         cache = mapa._cache_antecedentes
         mapa._cache_antecedentes = None
         try:
-            with patch.dict(os.environ, {"API_URL": "http://127.0.0.1:9"}):
+            publicados = [
+                {"localidad": "San Lorenzo", "fecha_hecho": "2024-04-23",
+                 "fuente_url": "https://example.test/san-lorenzo",
+                 "precision_geografica": "localidad", "descripcion": "Hecho local"},
+                {"localidad": "Pueblo Andino", "fecha_hecho": "2026-08-29",
+                 "fuente_url": "https://example.test/pueblo-andino",
+                 "precision_geografica": "localidad", "descripcion": "Hecho local"},
+                {"localidad": "Rosario", "corredor": "Avenida de Circunvalación",
+                 "fecha_hecho": "2023-10-30", "fuente_url": "https://example.test/rosario",
+                 "precision_geografica": "corredor", "descripcion": "Hecho de corredor"},
+            ]
+            with patch.dict(os.environ, {"API_URL": "http://127.0.0.1:9"}), \
+                 patch.object(mapa, "cargar_incidentes", return_value=publicados):
                 with TestClient(mapa.app) as cliente:
                     resultado = cliente.get("/api/antecedentes/rafaela-cofco-pgsm").json()
             self.assertEqual(resultado["procedencia_datos"], "demo_local")
             self.assertTrue(resultado["geometria"]["features"])
-            self.assertTrue(resultado["antecedentes"]["tramos_criticos"])
+            self.assertEqual(resultado["localidades_coincidentes"], ["San Lorenzo"])
+            self.assertEqual(
+                [caso["localidad"] for caso in resultado["antecedentes"]["antecedentes_locales"]],
+                ["San Lorenzo"],
+            )
+            self.assertEqual(resultado["antecedentes"]["tramos_criticos"], [])
+            self.assertIn("ruta de demo", resultado["detalle_fallback"])
         finally:
             mapa._cache_antecedentes = cache
+
+    def test_mapa_etiqueta_la_fuente_de_demo_local(self):
+        with TestClient(mapa.app) as cliente:
+            pagina = cliente.get("/").text
+        self.assertIn("procedencia_datos === 'demo_local'", pagina)
+        self.assertIn("Datos de demo local; no confirma la ruta Rafaela → COFCO.", pagina)
 
 
 if __name__ == "__main__":

@@ -110,6 +110,11 @@ async function mostrarAntecedenteRafaela(){
     const evidencia = datos.antecedentes || {};
     const casos = [...(evidencia.antecedentes_locales || []), ...(evidencia.tramos_criticos || [])];
     panel.replaceChildren(el('h2', 'Antecedente Rafaela → COFCO'));
+    if (datos.procedencia_datos === 'demo_local'){
+      panel.append(el('div', 'Datos de demo local; no confirma la ruta Rafaela → COFCO.'));
+    } else if (datos.procedencia_datos === 'cache'){
+      panel.append(el('div', 'Antecedente en caché; el backend no respondió.'));
+    }
     if (!casos.length){
       panel.append(el('div', 'Sin antecedentes coincidentes en la base.'));
     }
