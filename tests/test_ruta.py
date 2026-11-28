@@ -70,15 +70,40 @@ class TestRuta(unittest.TestCase):
         with self.assertRaises(ValueError):
             calcular_salida(entrada(origen=[-61.4917, -231.0]), obtener_ruta=osrm_ok)
 
-    def test_cruce_calculado_pero_stop_sin_evaluar(self):
+    def test_salida_sugerida_queda_en_ventana(self):
         r = calcular_salida(entrada(), obtener_ruta=osrm_ok)
-        self.assertIsNone(r["estado_stop"])
-        self.assertTrue(r["motivo_alerta"].startswith("SIN_EVALUAR: falta acordar la regla"))
+        self.assertEqual(r["estado_stop"], "EN_VENTANA")
+        self.assertNotIn("SIN_EVALUAR", r["motivo_alerta"])
         # salida 11:14, llegada 14:00: el cruce cae entre ambas y es distinto de la llegada
         cruce = r["hora_cruce_anillo_30km"]
         self.assertIsNotNone(cruce)
         self.assertLess(r["hora_sugerida_salida"], cruce)
         self.assertLess(cruce, r["rango_llegada"]["desde"])
+
+    # Con osrm_ok: 166 min de viaje y la ruta entra al anillo a ~83 % del recorrido (~138 min).
+    def test_stop_muy_temprano_por_cruce_del_anillo(self):
+        # sale 09:00 -> cruza ~11:18, antes del límite 12:00 (14:00 - 2 h)
+        r = calcular_salida(entrada(hora_salida_probada="2026-11-28T09:00:00-03:00"), obtener_ruta=osrm_ok)
+        self.assertEqual(r["estado_stop"], "MUY_TEMPRANO_MULTA")
+        self.assertIn("más de 2 h antes", r["motivo_alerta"])
+
+    def test_llega_antes_del_turno_pero_cruza_dentro_del_limite(self):
+        # sale 10:00 -> cruza ~12:18 (permitido) y llega 12:46, antes de las 14:00
+        r = calcular_salida(entrada(hora_salida_probada="2026-11-28T10:00:00-03:00"), obtener_ruta=osrm_ok)
+        self.assertEqual(r["estado_stop"], "EN_VENTANA")
+        self.assertIn("antes del inicio del turno", r["motivo_alerta"])
+
+    def test_stop_tarde_fuera_de_turno(self):
+        # sale 13:30 -> llega 16:16, después de las 16:00
+        r = calcular_salida(entrada(hora_salida_probada="2026-11-28T13:30:00-03:00"), obtener_ruta=osrm_ok)
+        self.assertEqual(r["estado_stop"], "TARDE_FUERA_TURNO")
+        self.assertIn("después del fin", r["motivo_alerta"])
+
+    def test_stop_tarde_por_demora_maxima(self):
+        # sale 13:00 -> llega 15:46, con 30 min de demora 16:16
+        r = calcular_salida(entrada(hora_salida_probada="2026-11-28T13:00:00-03:00"), obtener_ruta=osrm_ok)
+        self.assertEqual(r["estado_stop"], "TARDE_FUERA_TURNO")
+        self.assertIn("demora máxima", r["motivo_alerta"])
 
     def test_sin_ruta_no_hay_cruce(self):
         r = calcular_salida(entrada(origen="Pueblo desconocido", tiempo_viaje_min_opcional=90),

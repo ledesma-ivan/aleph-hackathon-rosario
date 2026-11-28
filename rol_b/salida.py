@@ -30,7 +30,17 @@ from datetime import datetime, timedelta
 from .anillo import fraccion_entrada_anillo
 from .ruta import RutaNoDisponible, coordenadas_terminal, obtener_ruta_osrm, resolver_origen
 
-SIN_EVALUAR = "SIN_EVALUAR"  # va en motivo_alerta, NO en estado_stop (pendiente de acordar)
+SIN_EVALUAR = "SIN_EVALUAR"  # va en motivo_alerta, NO en estado_stop
+
+# Regla STOP acordada con el equipo (2026-11-28):
+#   MUY_TEMPRANO_MULTA  cruza el anillo más de 2 h antes de turno_inicio
+#   TARDE_FUERA_TURNO   llega a la terminal después de turno_fin, contando la demora máxima
+#   EN_VENTANA          cualquier otro caso
+# Sin hora de cruce, estado_stop queda en null.
+EN_VENTANA = "EN_VENTANA"
+MUY_TEMPRANO_MULTA = "MUY_TEMPRANO_MULTA"
+TARDE_FUERA_TURNO = "TARDE_FUERA_TURNO"
+ANTICIPACION_MAX_ANILLO = timedelta(hours=2)
 
 
 def _parse_dt(valor, campo: str) -> datetime:
@@ -129,10 +139,21 @@ def calcular_salida(entrada: dict, obtener_ruta=obtener_ruta_osrm) -> dict:
         if fraccion is not None:
             cruce = salida_eval + t_viaje * fraccion
 
+    estado = None
     if cruce is None:
         alertas = [f"{SIN_EVALUAR}: falta la hora de cruce del anillo de 30 km"]
+    elif cruce < inicio - ANTICIPACION_MAX_ANILLO:
+        estado = MUY_TEMPRANO_MULTA
+        alertas = [
+            f"Cruza el anillo de 30 km a las {_iso(cruce)}, más de 2 h antes del turno "
+            f"(no antes de {_iso(inicio - ANTICIPACION_MAX_ANILLO)})"
+        ]
+    elif hasta > fin:
+        estado = TARDE_FUERA_TURNO
+        alertas = []  # el motivo lo agrega _alerta_llegada o el aviso de margen
     else:
-        alertas = [f"{SIN_EVALUAR}: falta acordar la regla de STOP para emitir el estado"]
+        estado = EN_VENTANA
+        alertas = []
     ventana_min = int((fin - inicio).total_seconds() // 60)
     if margen > ventana_min:
         alertas.append(
@@ -153,8 +174,8 @@ def calcular_salida(entrada: dict, obtener_ruta=obtener_ruta_osrm) -> dict:
         "hora_sugerida_salida": _iso(sugerida),
         "hora_cruce_anillo_30km": _iso(cruce) if cruce else None,
         "rango_llegada": {"desde": _iso(desde), "hasta": _iso(hasta)},
-        "estado_stop": None,
-        "motivo_alerta": " | ".join(alertas),
+        "estado_stop": estado,
+        "motivo_alerta": " | ".join(alertas) or None,
         "parada_segura": None,  # después de la integración
         "ruta_geojson": _feature_ruta(ruta) if ruta else None,
         "riesgo_boquilleo": None,  # Rol A
