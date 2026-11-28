@@ -61,29 +61,82 @@
   .leyenda i.elegida{border-top:9px solid #1d4ed8;width:34px}
   .oscuro .leyenda i.elegida{border-top-color:#60a5fa}
   .oscuro path.anillo{stroke:#4ade80}
+  #mapa-caja{position:relative;min-height:0}
+  #mapa-caja #map{position:absolute;inset:0}
+  #franja{position:absolute;top:0;left:0;right:0;z-index:1000;background:#a3447a;color:#fff;font-size:24px;font-weight:800;text-align:center;padding:10px;display:none}
+  #franja.visible{display:block}
+  aside{gap:6px;padding:8px 10px}
+  .tarjeta{padding:6px 12px;font-size:16px;border-radius:10px}
+  .tarjeta h2{font-size:13px;margin:0 0 2px}
+  .tarjeta div{margin:1px 0}
+  .tarjeta .rotulo{font-size:13px;margin:0}
+  .tarjeta .hora{font-size:clamp(40px,8.5vh,76px)}
+  .tarjeta .dia{font-size:17px;margin:0}
+  .tarjeta .dato{font-size:clamp(15px,2.4vh,20px)}
+  .tarjeta .estado{font-size:clamp(15px,2.4vh,20px);border-width:2px;padding:2px 10px;margin:2px 0}
+  .tarjeta .chico{font-size:12px;line-height:1.3}
+  .tarjeta select{font-size:14px;padding:1px}
+  .reportes{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:10px}
+  .reportes .contador{font-size:clamp(26px,4.5vh,40px)}
+  .reportes ul{grid-column:1/-1;margin:0;font-size:13px}
+  .reportes li{padding:1px 0}
+  .reportes li:nth-child(n+3){display:none}
+  .botones button{font-size:12px;padding:3px 7px}
+  #casos{margin:0;font-size:13px}
+  #casos li{padding:2px 0}
+  #kpis{gap:4px;padding:5px 10px}
+  #kpis strong{font-size:18px}
+  #kpis span{font-size:11px}
+  footer{font-size:12px;padding:3px 24px}
+  header{position:relative;overflow:hidden;gap:20px;padding:8px 18px;border:0;
+    background:radial-gradient(circle at 12% 0%,#1f7a4a88,transparent 45%),radial-gradient(circle at 88% 120%,#f5b30133,transparent 40%),linear-gradient(100deg,#06130d,#0c2a1b 55%,#07160f)}
+  header::before{content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:linear-gradient(#7dffb312 1px,transparent 1px),linear-gradient(90deg,#7dffb312 1px,transparent 1px);background-size:28px 28px}
+  header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;
+    background:linear-gradient(90deg,#22e58a,#f5b301 45%,#22e58a);box-shadow:0 0 14px #f5b301aa}
+  header>*{position:relative}
+  .marca{display:flex;align-items:center;gap:12px}
+  .marca svg{width:42px;height:42px;filter:drop-shadow(0 0 8px #22e58a88)}
+  .marca .hex{fill:#0f3b27;stroke:#22e58a;stroke-width:2}
+  .marca .camino{fill:none;stroke:#f5b301;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:5 5}
+  .marca circle{fill:#fff}.marca circle.meta{fill:#f5b301}
+  header h1{font-size:30px;font-weight:800;letter-spacing:.5px;text-transform:uppercase}
+  header h1 span{background:linear-gradient(90deg,#ffd35c,#f5b301);-webkit-background-clip:text;background-clip:text;color:transparent}
+  header p{font-size:15px;line-height:1.35;color:#b9d8c8;border-left:2px solid #22e58a66;padding-left:14px}
+  header p b{color:#fff;font-size:18px}
+  .vivo{margin-left:auto;display:flex;align-items:center;gap:9px;font-size:12px;font-weight:800;letter-spacing:2px;color:#c9ffe2;
+    border:1px solid #22e58a77;border-radius:30px;padding:7px 12px;background:#22e58a14;white-space:nowrap}
+  .vivo i{width:9px;height:9px;border-radius:50%;background:#22e58a;box-shadow:0 0 10px #22e58a;animation:pulso 1.6s ease-in-out infinite}
+  @keyframes pulso{50%{opacity:.25}}
+  @media (prefers-reduced-motion:reduce){.vivo i{animation:none}}
+  @media (max-width:1100px){header p{display:none}}
 </style>
 </head>
 <body>
 <header>
-  <h1>🚛 Copiloto <span>Cosecha</span></h1>
+  <div class="marca">
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <path class="hex" d="M24 2 43 13v22L24 46 5 35V13z"/>
+      <path class="camino" d="M14 34c0-9 20-7 20-18"/>
+      <circle cx="14" cy="34" r="3.5"/><circle class="meta" cx="34" cy="16" r="4.5"/>
+    </svg>
+    <h1>Copiloto <span>Cosecha</span></h1>
+  </div>
   <p><b>Llegá a puerto con toda la carga.</b><br>El Stop 5.0 dice cuándo descargar. Nosotros, cuándo salir.</p>
+  <div class="vivo"><i></i>MAPA EN VIVO</div>
 </header>
 <section id="kpis" aria-label="Indicadores"><div><strong>—</strong><span>Camiones activos</span></div><div><strong>—</strong><span>Alertas en vivo</span></div><div><strong>—</strong><span>Toneladas protegidas</span></div></section>
 <main>
-  <div id="map"></div>
+  <div id="mapa-caja"><div id="map"></div><div id="franja" role="status" aria-live="polite"></div></div>
   <aside>
-    <div class="botones" id="botones"></div>
+    <div class="tarjeta" id="comparacion"></div>
     <div class="tarjeta" id="antecedentes" role="status" aria-live="polite">
-      <h2>Antecedente Rafaela → COFCO</h2>
-      <div>Consultando antecedentes del recorrido…</div>
+      <h2>Antecedente Rafaela → COFCO</h2><div>Consultando antecedentes del recorrido…</div>
     </div>
-    <div class="tarjeta" id="comparacion"></div>
     <div class="tarjeta" id="impacto"><h2>Impacto STOP y carga</h2><div>Esperando un plan con horario verificable.</div><div>Carga documentada en fuentes: consultando…</div><div>Conversión a pesos: sin precio y fecha verificables.</div></div>
-    <div class="tarjeta" id="comparacion"></div>
-    <div class="tarjeta">
-      <h2>Reportes sin verificar</h2>
-      <span class="contador" id="total">0</span>
-      <ul id="ultimos"></ul>
+    <div class="botones" id="botones"></div>
+    <div class="tarjeta reportes">
+      <h2>Reportes sin verificar</h2><span class="contador" id="total">0</span><ul id="ultimos"></ul>
     </div>
     <div class="tarjeta">
       <h2>Antecedentes publicados</h2>
@@ -341,6 +394,14 @@ async function seguirBot(){
 let ultimoId = 0, primeraCarga = true;
 const reportes = [];
 const opacidad = ts => Math.max(.35, .95 - (Date.now() - Date.parse(ts)) / 3.6e6 * .1) || .6;
+let franjaTimer = null;
+function avisarReporte(x){
+  const franja = $('franja');
+  franja.textContent = `🚨 Nuevo reporte · ${(TIPOS[x.tipo] || TIPOS.otro).replace(/^\S+ /, '')} · sin verificar`;
+  franja.classList.add('visible');
+  clearTimeout(franjaTimer);
+  franjaTimer = setTimeout(() => franja.classList.remove('visible'), 6000);
+}
 
 async function poll(){
   const ctrl = new AbortController(); const t = setTimeout(()=>ctrl.abort(), 2500);
@@ -354,7 +415,7 @@ async function poll(){
       m.bindTooltip(el('span', `🚨 ${TIPOS[x.tipo] || TIPOS.otro}${detalleBalanza} (sin verificar)`));
       reportes.push({x, m});
       ultimoId = Math.max(ultimoId, x.id);
-      if (!primeraCarga) map.flyTo([x.lat, x.lon], 11, {duration:1});
+      if (!primeraCarga){ map.flyTo([x.lat, x.lon], 11, {duration:1}); avisarReporte(x); }
     }
     for (const {x, m} of reportes) m.setStyle({opacity:opacidad(x.ts), fillOpacity:opacidad(x.ts)});
     primeraCarga = false;
