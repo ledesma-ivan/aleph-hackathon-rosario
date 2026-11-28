@@ -121,7 +121,9 @@ def calcular_salida(entrada: dict, obtener_ruta=obtener_ruta_osrm) -> dict:
             if manual is None:
                 raise
             avisos_ruta.append(f"Ruta no disponible ({error}); se usa el tiempo manual")
-    segundos_viaje = manual * 60 if manual is not None else ruta["duracion_s"]
+    # Segundos enteros (al más cercano): los horarios se muestran sin fracción, y así probar la
+    # hora sugerida da llegada exacta a turno_inicio en vez de un segundo antes.
+    segundos_viaje = manual * 60 if manual is not None else round(ruta["duracion_s"])
     t_viaje = timedelta(seconds=segundos_viaje)
     t_margen = timedelta(minutes=margen)
     sugerida = inicio - t_viaje
