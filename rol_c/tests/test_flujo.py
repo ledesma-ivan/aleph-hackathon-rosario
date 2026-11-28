@@ -68,6 +68,12 @@ async def main():
         await manda(list(TERMINALES)[0])
         assert f"Desde {pueblo.split(' ', 1)[1]}" in await manda(list(franjas())[0])
     assert "Directa" in await manda(cb="ruta:comparar")
+    # día y después franja
+    await manda("/start")
+    await manda(list(LOCALIDADES)[0])
+    assert textos.PIDE_DIA in await manda(list(TERMINALES)[0])
+    assert textos.PIDE_TURNO in await manda(textos.BTN_MANANA)
+    assert "Turno 06:00–08:00" in await manda("🌅 Mañana 06–08")
     # probar otra hora con una franja lejana, para que no dependa del reloj
     await manda("/start")
     await manda(list(LOCALIDADES)[0])
@@ -122,7 +128,7 @@ async def main():
     assert textos.NO_ENTENDI in await manda("hola")
     assert textos.CANCELADO in await manda(textos.BTN_CANCELAR)
     f = franjas(dt.datetime(2026, 11, 28, 21, 30, tzinfo=AR))
-    assert len(f) == 4 and all("Mañana" in k for k in f)
+    assert len(f) == 9 and all("Mañana" in k for k in f)
     await app.shutdown()
     print("TODO OK")
 

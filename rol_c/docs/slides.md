@@ -31,11 +31,11 @@ Autopista Rosario–Santa Fe, Pueblo Andino · 29/08/2026
 
 ## Qué hace hoy
 
-1. Elegís pueblo, terminal y turno en Telegram.
+1. En Telegram elegís pueblo y terminal, y el turno en dos pasos: **día** (Mañana) y **franja** (06–08).
 2. Te dice la hora de salida, el cruce estimado del anillo y la llegada.
 3. Te puede avisar cuando llega la hora.
 4. Reportás un ataque y aparece en el mapa, **sin verificar**.
-5. El mapa muestra la ruta y robos publicados.
+5. El mapa muestra la hora de salida, la ruta y robos publicados.
 
 ---
 
@@ -51,6 +51,27 @@ Autopista Rosario–Santa Fe, Pueblo Andino · 29/08/2026
 - Solo **COFCO PGSM**.
 - El convoy es **simulado**.
 - Los reportes y avisos se pierden al reiniciar.
+
+---
+
+## Qué es real y qué es simulado
+
+| Real | Estimado o limitado | Simulado |
+|---|---|---|
+| Ruta de OSRM | Tiempo de auto | Convoy |
+| Regla Stop del anillo | Cruce del anillo | Datos de ejemplo (rotulados) |
+| 3 robos publicados | Ubicados en cada localidad | Reporte de respaldo (tecla R) |
+
+---
+
+## ¿Quién paga?
+
+**Todavía no lo validamos.**
+
+Hipótesis para probar: quien pierde cuando falta cereal o se pierde un turno
+(transportista, acopio o aseguradora).
+
+Siguiente paso: preguntarles a ellos.
 
 ---
 

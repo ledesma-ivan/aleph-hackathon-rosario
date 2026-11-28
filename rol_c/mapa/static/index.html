@@ -32,9 +32,33 @@
   select{font:inherit;font-size:18px;padding:4px}
   .caso{cursor:pointer}
   .caso a{margin-left:6px}
+  aside>*{flex-shrink:0}
+  .tarjeta .rotulo{font-size:16px;font-weight:700;color:#555;margin:12px 0 0}
+  .tarjeta .hora{font-size:96px;font-weight:800;line-height:1;color:var(--verde);margin:0}
+  .tarjeta .dia{font-size:24px;font-weight:700;margin:0 0 8px}
+  .tarjeta .dato{font-size:24px}
+  .tarjeta .estado{display:inline-block;font-size:24px;font-weight:800;border:3px solid #555;border-radius:8px;padding:4px 12px;margin:8px 0}
+  .tarjeta .chico{font-size:16px;color:#555}
   footer{background:#fff;padding:6px 24px;font-size:15px;color:#555;border-top:1px solid #ddd}
   @keyframes latido{0%{stroke-width:2;stroke-opacity:1}100%{stroke-width:34;stroke-opacity:0}}
   .reporte-nuevo{animation:latido 1.2s ease-out 4}
+  /* Tema oscuro: solo con ?tema=oscuro; sin el parámetro nada de esto se aplica */
+  body.oscuro{background:#0f1713;color:#f2f5f3}
+  .oscuro aside{background:#0f1713;border-color:#2c3a32}
+  .oscuro .tarjeta,.oscuro .leyenda,.oscuro footer,.oscuro .leaflet-tooltip,.oscuro .leaflet-popup-content-wrapper,.oscuro .leaflet-popup-tip,.oscuro select{background:#1b2720;color:#f2f5f3;border-color:#3a4a40}
+  .oscuro .tarjeta h2,.oscuro .tarjeta .rotulo,.oscuro .tarjeta .chico{color:#c3cec7}
+  .oscuro .tarjeta .hora{color:#f5b301}
+  .oscuro .tarjeta .estado{background:#fff}
+  .oscuro .botones button{background:#1b2720;color:#f2f5f3;border-color:#5f7a69}
+  .oscuro .botones button.activa{background:#f5b301;color:#14201a;border-color:#f5b301}
+  .oscuro .contador{color:#f08ac0}
+  .oscuro li{border-color:#3a4a40}
+  .oscuro a{color:#8ab4ff}
+  .oscuro .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) saturate(.4)}
+  .oscuro .leaflet-container{background:#222}
+  .leyenda i.elegida{border-top:9px solid #1d4ed8;width:34px}
+  .oscuro .leyenda i.elegida{border-top-color:#60a5fa}
+  .oscuro path.anillo{stroke:#4ade80}
 </style>
 </head>
 <body>
@@ -45,8 +69,8 @@
 <main>
   <div id="map"></div>
   <aside>
-    <div class="botones" id="botones"></div>
     <div class="tarjeta" id="comparacion"></div>
+    <div class="botones" id="botones"></div>
     <div class="tarjeta">
       <h2>Reportes sin verificar</h2>
       <span class="contador" id="total">0</span>
@@ -60,12 +84,14 @@
 </main>
 <footer>Prototipo de hackatón. Ruta de automóvil, no validada para camiones. Robos publicados ubicados en el centro de cada localidad. Anillo de 30 km aproximado.</footer>
 <script>
+if (new URLSearchParams(location.search).get('tema') === 'oscuro') document.body.classList.add('oscuro');
 const TIPOS = {boquilleo:'🌾 Boquilleo', piedras:'🪨 Piedras', seguimiento:'🚗 Seguimiento', otro:'❓ Otro'};
 const $ = id => document.getElementById(id);
 const el = (tag, texto) => { const e = document.createElement(tag); e.textContent = texto; return e; };
 
 const map = L.map('map', {zoomControl:false, zoomSnap:0.25}).setView([-32.9, -60.9], 10);
 const capaRuta = L.layerGroup().addTo(map);
+map.createPane('terminal').style.zIndex = 450;  // COFCO por encima de rutas y robos
 let terminales = {}, terminal = null, version = -1, vistaGeneral = null;
 let rutas = {};
 const lineasBase = {};
@@ -73,7 +99,7 @@ const lineasBase = {};
 const leyenda = L.control({position:'bottomleft'});
 leyenda.onAdd = () => {
   const d = L.DomUtil.create('div','leyenda');
-  d.innerHTML = '<span style="color:#1d4ed8">━</span> Ruta elegida<br>' +
+  d.innerHTML = '<i class="elegida"></i>Ruta elegida<br>' +
     '<span style="color:#8a8f98">━</span> Otras rutas<br>' +
     '<span style="color:#D55E00">●</span> Robo publicado (aprox.)<br>' +
     '<span style="color:#CC79A7">●</span> Reporte (sin verificar)<br><span style="color:#14532d">┅</span> Anillo 30 km';
@@ -82,8 +108,8 @@ leyenda.onAdd = () => {
 leyenda.addTo(map);
 
 function marcador(lat, lon, texto, color){
-  L.circleMarker([lat, lon], {radius:10, color:'#000', weight:3, fillColor:color, fillOpacity:1})
-    .bindTooltip(el('span', texto), {permanent:true, direction:'right', className:'etiqueta'}).addTo(capaRuta);
+  L.circleMarker([lat, lon], {pane:'terminal', radius:10, color:'#000', weight:3, fillColor:color, fillOpacity:1})
+    .bindTooltip(el('span', texto), {permanent:true, direction:'top', offset:[0,-8], className:'etiqueta'}).addTo(capaRuta);
 }
 
 // Solo se dibuja la ruta que calculó el motor para la consulta del bot
@@ -93,30 +119,63 @@ async function mostrar(t, activa){
   capaRuta.clearLayers();
   marcarBoton(null);
   const term = terminales[t];
-  const anillo = L.circle([term.lat, term.lon], {radius:30000, color:'#14532d', weight:3, dashArray:'10 10', fill:false}).addTo(capaRuta);
+  const anillo = L.circle([term.lat, term.lon], {className:'anillo', radius:30000, color:'#14532d', weight:4, dashArray:'10 10', fill:false}).addTo(capaRuta);
   marcador(term.lat, term.lon, `🏭 ${term.nombre}`, '#f5b301');
   const c = $('comparacion');
   if (activa?.fallida){
     c.replaceChildren(el('h2', 'Motor no disponible'), el('div', 'Consulta ' + activa.consulta));
     return;
   }
-  c.replaceChildren(el('h2', `Hacia ${term.nombre}`));
-  if (activa?.consulta){
-    const hora = iso => iso?.slice(11, 16) || '—';
-    c.append(el('div', 'Consulta ' + activa.consulta + (activa.ejemplo ? ' · Simulada' : ' · Motor real')),
-             el('div', `Salida ${hora(activa.salida)} · Cruce estimado ${hora(activa.cruce)} · Llegada ${hora(activa.llegada?.desde)}–${hora(activa.llegada?.hasta)}`));
-  }
-  if (!real){
-    if (!activa?.consulta) c.append(el('div', 'Tocá una localidad para ver su ruta, o consultá desde el bot.'));
-    map.fitBounds(vistaGeneral, {padding:[40,40]});
+  const encuadre = {paddingTopLeft:[290,90], paddingBottomRight:[50,40]};
+  if (!activa?.consulta){
+    c.replaceChildren(el('h2', `Hacia ${term.nombre}`), el('div', 'Consultá desde el bot o tocá una localidad'));
+    map.fitBounds(L.latLngBounds(vistaGeneral.getSouthWest(), vistaGeneral.getNorthEast()).extend(anillo.getBounds()), encuadre);
     return;
   }
-  const linea = L.geoJSON(real.ruta, {style:{color:'#1d4ed8', weight:7}}).addTo(capaRuta);
-  map.fitBounds(linea.getBounds().extend(anillo.getBounds()), {padding:[40,40]});
-  const x = real.ruta.properties || {};
-  if (real.desde) c.append(el('div', `📍 Desde ${real.desde}`));
-  c.append(el('div', `🛣️ ${x.distancia_km} km · ${duracion(x.duracion_min)} (estimado en auto)`));
-  c.append(el('div', '⚠️ Riesgo: SIN DATOS'));
+  let x = {};
+  if (real){
+    const linea = L.geoJSON(real.ruta, {style:{color:'#1d4ed8', weight:7}}).addTo(capaRuta);
+    map.fitBounds(linea.getBounds().extend(anillo.getBounds()), encuadre);
+    x = real.ruta.properties || {};
+  } else map.fitBounds(vistaGeneral, encuadre);
+  const hora = iso => iso?.slice(11, 16) || '—';
+  const llegada = activa.llegada ? `${hora(activa.llegada.desde)}–${hora(activa.llegada.hasta)}` : '—';
+  tarjeta({
+    titulo: `${activa.desde || 'Consulta'} → ${term.nombre}`,
+    salida: activa.salida_pasada ? 'SALÍ YA' : hora(activa.salida),
+    dia: diaDe(activa.salida), anillo: hora(activa.cruce), llegada,
+    estado: activa.estado || null,
+    viaje: real ? `${numero(x.distancia_km)} km · ${duracion(x.duracion_min)} (estimado en auto)` : 'Tiempo estimado en auto',
+    pie: 'Consulta ' + activa.consulta + (activa.ejemplo ? ' · DATOS DE EJEMPLO' : ' · Motor real')});
+}
+
+const ESTADOS = {EN_VENTANA:['🟢 EN VENTANA','#15803d'], MUY_TEMPRANO_MULTA:['🟡 MUY TEMPRANO','#a16207'],
+                 TARDE_FUERA_TURNO:['🔴 FUERA DE TURNO','#b91c1c']};
+const numero = n => typeof n === 'number' ? n.toLocaleString('es-AR') : '—';
+function diaDe(iso){
+  if (!iso) return '—';
+  const fecha = d => d.toLocaleDateString('en-CA', {timeZone:'America/Argentina/Cordoba'});
+  const dia = iso.slice(0, 10), hoy = Date.now();
+  if (dia === fecha(new Date(hoy))) return 'hoy';
+  if (dia === fecha(new Date(hoy + 864e5))) return 'mañana';
+  return dia.split('-').reverse().slice(0, 2).join('/');
+}
+
+// Tarjeta principal: la hora de salida manda. estado undefined = no se muestra (estimación del mapa)
+function tarjeta(d, extra){
+  const linea = (clase, texto) => { const e = el('div', texto); e.className = clase; return e; };
+  const partes = [el('h2', d.titulo), ...(extra ? [extra] : []),
+    linea('rotulo', 'SALÍ'), linea('hora', d.salida), linea('dia', d.dia),
+    linea('dato', `⭕ Anillo ${d.anillo}`), linea('dato', `🏭 Llegás ${d.llegada}`)];
+  if (d.salida === 'SALÍ YA') partes[partes.length - 4].style.fontSize = '64px';
+  if (d.estado !== undefined){
+    const [texto, color] = ESTADOS[d.estado] || ['⚪ SIN DATOS', '#555'];
+    const chip = linea('estado', texto); chip.style.borderColor = color; chip.style.color = color;
+    partes.push(chip);
+  }
+  partes.push(linea('chico', `${d.viaje} · Riesgo: SIN DATOS`));
+  if (d.pie) partes.push(linea('chico', d.pie));
+  $('comparacion').replaceChildren(...partes);
 }
 
 const duracion = min => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
@@ -135,10 +194,10 @@ function verLocalidad(nombre){
   const r = rutas[nombre], term = terminales[terminal];
   capaRuta.clearLayers();
   marcarBoton(nombre);
-  L.circle([term.lat, term.lon], {radius:30000, color:'#14532d', weight:3, dashArray:'10 10', fill:false}).addTo(capaRuta);
+  L.circle([term.lat, term.lon], {className:'anillo', radius:30000, color:'#14532d', weight:4, dashArray:'10 10', fill:false}).addTo(capaRuta);
   marcador(term.lat, term.lon, `🏭 ${term.nombre}`, '#f5b301');
   const linea = L.polyline(r.linea.map(([lon, lat]) => [lat, lon]), {color:'#1d4ed8', weight:7}).addTo(capaRuta);
-  map.fitBounds(linea.getBounds(), {padding:[60,60]});
+  map.fitBounds(linea.getBounds(), {paddingTopLeft:[290,90], paddingBottomRight:[50,40]});
 
   const turno = document.createElement('select');
   for (let h = 6; h <= 22; h += 2){
@@ -147,13 +206,11 @@ function verLocalidad(nombre){
   }
   turno.onchange = () => { turnoElegido = Number(turno.value); verLocalidad(nombre); };
   const salida = turnoElegido * 60 - r.min;
-  $('comparacion').replaceChildren(
-    el('h2', `${nombre} → ${term.nombre}`), turno,
-    el('div', `🛣️ ${r.km} km · ${duracion(r.min)} (estimado en auto)`),
-    el('div', `🕐 Salí ${reloj(salida)}${salida < 0 ? ' del día anterior' : ''}${salida < ahoraMin() ? ' (por hoy ya pasó)' : ''}`),
-    el('div', `⭕ Entrás al anillo ${reloj(salida + r.min_hasta_anillo)}`),
-    el('div', `🏭 Llegás ${reloj(turnoElegido * 60)}`),
-    el('div', '⚠️ Riesgo: SIN DATOS'));
+  tarjeta({
+    titulo: `${nombre} → ${term.nombre}`, salida: reloj(salida),
+    dia: salida < 0 ? 'el día anterior' : salida < ahoraMin() ? 'hoy ya pasó' : 'hoy',
+    anillo: reloj(salida + r.min_hasta_anillo), llegada: reloj(turnoElegido * 60),
+    viaje: `${numero(r.km)} km · ${duracion(r.min)} (estimado en auto)`}, turno);
 }
 
 async function cargarRutas(){
@@ -227,7 +284,7 @@ async function mostrarAntecedentes(){
       const a = el('a', 'Ver fuente'); a.href = x.fuente; a.target = '_blank'; a.rel = 'noopener';
       caja.append(a);
     }
-    const m = L.circleMarker([x.lat, x.lon], {radius:13, color:'#7a1f00', weight:4, fillColor:'#D55E00', fillOpacity:.85})
+    const m = L.circleMarker([x.lat, x.lon], {radius:7, color:'#7a1f00', weight:2, fillColor:'#D55E00', fillOpacity:.85})
       .bindPopup(caja).bindTooltip(el('span', `⚠️ ${x.localidad} ${x.fecha.slice(0, 4)}`)).addTo(map);
     const item = el('li', `⚠️ ${x.localidad} · ${x.fecha.split('-').reverse().join('/')}`);
     item.className = 'caso';

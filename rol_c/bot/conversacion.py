@@ -54,12 +54,28 @@ async def elegir_localidad(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     return await _pedir_terminal(update, f"📍 Salís desde {context.user_data['desde']}.\n")
 
 
+def _es_de_manana(boton: str) -> bool:
+    return boton.startswith("🌅")
+
+
 async def _pedir_turno(update: Update, context: ContextTypes.DEFAULT_TYPE, aviso: str = "") -> int:
+    """Primer paso: el día. Solo se ofrece Hoy si queda alguna franja."""
     opciones = franjas()
-    context.user_data["franjas"] = opciones  # las mismas que se mostraron
-    f = list(opciones)
-    await update.message.reply_text(aviso + textos.PIDE_TURNO,
-                                    reply_markup=teclado([f[:2], f[2:]]))
+    context.user_data["franjas"] = opciones  # las mismas que se van a mostrar
+    dias = [textos.BTN_MANANA]
+    if not all(_es_de_manana(k) for k in opciones):
+        dias.insert(0, textos.BTN_HOY)
+    await update.message.reply_text(aviso + textos.PIDE_DIA, reply_markup=teclado([dias]))
+    return TURNO
+
+
+async def elegir_dia(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    manana = update.message.text == textos.BTN_MANANA
+    f = [k for k in context.user_data.get("franjas", {}) if _es_de_manana(k) == manana]
+    if not f:
+        return await _pedir_turno(update, context)
+    await update.message.reply_text(
+        textos.PIDE_TURNO, reply_markup=teclado([f[i:i + 2] for i in range(0, len(f), 2)]))
     return TURNO
 
 
@@ -121,7 +137,8 @@ conv_bajada = ConversationHandler(
                     MessageHandler(filters.Text(list(LOCALIDADES)), elegir_localidad),
                     CommandHandler("demo", elegir_localidad)],
         TERMINAL: [MessageHandler(filters.Text(list(TERMINALES)), elegir_terminal)],
-        TURNO: [MessageHandler(filters.Regex(r"^(🕑|🌅) "), elegir_turno)],
+        TURNO: [MessageHandler(filters.Text([textos.BTN_HOY, textos.BTN_MANANA]), elegir_dia),
+                MessageHandler(filters.Regex(r"^(🕑|🌅) "), elegir_turno)],
     },
     fallbacks=[CommandHandler("cancelar", cancelar),
                MessageHandler(_exacto(textos.BTN_CANCELAR), cancelar),

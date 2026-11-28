@@ -4,7 +4,9 @@ Ayuda al camionero que baja con grano a decidir a qué hora salir para llegar a 
 
 ## Qué hace hoy
 
-- Con pueblo (o ubicación), terminal y turno, muestra la hora de salida, el cruce estimado del anillo de 30 km, el rango de llegada y el estado del turno.
+- Se elige pueblo (o ubicación) y terminal, y después el turno en dos pasos: **día** (Hoy o Mañana) y **franja** de 2 horas. "Hoy" aparece solo si queda alguna franja.
+- Muestra la hora de salida, el cruce estimado del anillo de 30 km, el rango de llegada y el estado del turno.
+- El mapa destaca en grande la hora de salida de la última consulta, con un código que coincide con el del mensaje del bot.
 - Avisa si la hora ideal ya pasó.
 - Puede enviar un aviso a la hora de salir.
 - Recibe reportes y los muestra en el mapa como **sin verificar**.
@@ -52,4 +54,4 @@ $env:PYTHONUTF8=1
 
 La prueba simula Telegram y usa datos de ejemplo.
 
-Guion de demo: [docs/guion-demo.md](docs/guion-demo.md) · Slides: [docs/slides.md](docs/slides.md)
+Guion de demo: [docs/guion-demo.md](docs/guion-demo.md) · Slides: [docs/slides.md](docs/slides.md) · Respuestas al jurado: [docs/respuestas-jurado.md](docs/respuestas-jurado.md) · Grabación: [docs/guion-grabacion.md](docs/guion-grabacion.md)

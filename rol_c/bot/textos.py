@@ -26,11 +26,13 @@ SEM = {"EN_VENTANA": "🟢 EN VENTANA",
 BIENVENIDA = (f"Hola 👋 Soy {NOMBRE}. Usame *parado*; en ruta no toques el celular.\n"
               "📍 Primero, ¿dónde estás?")
 PIDE_TERMINAL = "🏭 ¿A qué terminal bajás?"
+BTN_HOY, BTN_MANANA = "📅 Hoy", "📅 Mañana"
+PIDE_DIA = "📅 ¿Para qué día es tu turno?"
 PIDE_TURNO = "🕐 ¿Qué franja te dio STOP?"
 CALCULANDO = "⏳ Calculando…"
 NO_ENTENDI = "Tocá uno de los botones de abajo 👇"
 CANCELADO = "Listo, cancelado. 👇"
-SIN_MOTOR = ("⚠️ No pude calcular tu viaje: el servicio no responde.\n"
+SIN_MOTOR = ("⚠️ Motor no disponible: no pude calcular tu viaje.\n"
              "No te muestro datos inventados. Probá de nuevo en un momento.")
 EJEMPLO_AVISO = "🧪 DATOS DE EJEMPLO, no son de tu viaje"
 SIN_PLAN = "Primero tocá 🚚 Nueva bajada."

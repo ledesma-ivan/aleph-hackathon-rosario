@@ -142,7 +142,8 @@ async def avisar_terminal(terminal: str, plan: dict | None) -> str:
         json={"consulta": consulta, "fallida": plan is None, "ejemplo": bool(datos.get("es_ejemplo")),
               "ruta": datos.get("ruta_geojson"), "salida": datos.get("hora_sugerida_salida"),
               "cruce": datos.get("hora_cruce_anillo_30km"), "llegada": datos.get("rango_llegada"),
-              "desde": datos.get("desde")})
+              "desde": datos.get("desde"), "estado": datos.get("estado_stop"),
+              "salida_pasada": bool(datos.get("salida_pasada"))})
     aviso = f"Consulta {consulta}"
     return aviso if confirmado else aviso + " · El mapa no confirmó la actualización."
 

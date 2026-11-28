@@ -28,7 +28,7 @@ def ahora() -> datetime:
 
 
 def franjas(momento: datetime | None = None) -> dict[str, tuple[str, str]]:
-    """Las próximas 4 franjas: texto del botón -> (inicio ISO, fin ISO)."""
+    """Todas las franjas de hoy (a las que se llega) y de mañana: botón -> (inicio, fin)."""
     prueba = os.getenv("TURNO_PRUEBA", "") if momento is None else ""
     momento = momento or ahora()
     res: dict[str, tuple[str, str]] = {}
@@ -40,7 +40,7 @@ def franjas(momento: datetime | None = None) -> dict[str, tuple[str, str]]:
     for offset, nombre in enumerate(("Hoy", "Mañana")):
         for h in INICIOS:
             ini = dia + timedelta(days=offset, hours=h)
-            if len(res) < 4 and ini >= momento + ANTICIPACION:
+            if ini >= momento + ANTICIPACION:
                 texto = f"{'🕑' if offset == 0 else '🌅'} {nombre} {h:02d}–{h + 2:02d}"
                 res[texto] = (ini.isoformat(), (ini + timedelta(hours=2)).isoformat())
     return res
