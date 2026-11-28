@@ -13,8 +13,7 @@ Supuestos (PENDIENTES DE CONFIRMAR con Rol C):
     - Hora sugerida = turno_inicio - tiempo de viaje (llega justo al abrir la franja,
       así la demora máxima tiene toda la ventana para absorberse).
     - rango_llegada corresponde a hora_salida_probada si viene; si no, a la sugerida.
-    - estado_stop se emite solo si viene hora_salida_probada; si no, va null y
-      motivo_alerta empieza con "SIN_EVALUAR".
+    - estado_stop queda en null mientras falte la hora de cruce del anillo.
 """
 
 from __future__ import annotations
@@ -23,9 +22,6 @@ import json
 import sys
 from datetime import datetime, timedelta
 
-EN_VENTANA = "EN_VENTANA"
-MUY_TEMPRANO_MULTA = "MUY_TEMPRANO_MULTA"
-TARDE_FUERA_TURNO = "TARDE_FUERA_TURNO"
 SIN_EVALUAR = "SIN_EVALUAR"  # va en motivo_alerta, NO en estado_stop (pendiente de acordar)
 
 
@@ -51,16 +47,14 @@ def _iso(dt: datetime) -> str:
     return dt.isoformat(timespec="seconds")
 
 
-def _evaluar(desde: datetime, hasta: datetime, inicio: datetime, fin: datetime):
+def _alerta_llegada(desde: datetime, hasta: datetime, inicio: datetime, fin: datetime):
     if desde < inicio:
-        return MUY_TEMPRANO_MULTA, f"Llega {_iso(desde)}, antes del inicio del turno {_iso(inicio)}"
+        return f"Llega {_iso(desde)}, antes del inicio del turno {_iso(inicio)}"
     if desde > fin:
-        return TARDE_FUERA_TURNO, f"Llega {_iso(desde)}, después del fin del turno {_iso(fin)}"
+        return f"Llega {_iso(desde)}, después del fin del turno {_iso(fin)}"
     if hasta > fin:
-        return TARDE_FUERA_TURNO, (
-            f"Con la demora máxima llegaría {_iso(hasta)}, después del fin del turno {_iso(fin)}"
-        )
-    return EN_VENTANA, None
+        return f"Con la demora máxima llegaría {_iso(hasta)}, después del fin del turno {_iso(fin)}"
+    return None
 
 
 def calcular_salida(entrada: dict) -> dict:
@@ -83,7 +77,7 @@ def calcular_salida(entrada: dict) -> dict:
     t_margen = timedelta(minutes=margen)
     sugerida = inicio - t_viaje
 
-    alertas = []
+    alertas = [f"{SIN_EVALUAR}: falta la hora de cruce del anillo de 30 km"]
     ventana_min = int((fin - inicio).total_seconds() // 60)
     if margen > ventana_min:
         alertas.append(
@@ -96,20 +90,19 @@ def calcular_salida(entrada: dict) -> dict:
     hasta = desde + t_margen
 
     if probada is None:
-        estado = None
-        alertas.insert(0, f"{SIN_EVALUAR}: no se indicó hora_salida_probada")
+        alertas.append("No se indicó hora_salida_probada")
     else:
-        estado, motivo = _evaluar(desde, hasta, inicio, fin)
+        motivo = _alerta_llegada(desde, hasta, inicio, fin)
         if motivo:
-            alertas.insert(0, motivo)
+            alertas.append(motivo)
 
     return {
         "tiempo_viaje_min": viaje,
         "hora_sugerida_salida": _iso(sugerida),
         "hora_cruce_anillo_30km": None,  # después de la integración (falta acordar centro/geometría)
         "rango_llegada": {"desde": _iso(desde), "hasta": _iso(hasta)},
-        "estado_stop": estado,
-        "motivo_alerta": " | ".join(alertas) if alertas else None,
+        "estado_stop": None,
+        "motivo_alerta": " | ".join(alertas),
         "parada_segura": None,  # después de la integración
         "ruta_geojson": None,  # después de la integración (OSRM)
         "riesgo_boquilleo": None,  # Rol A

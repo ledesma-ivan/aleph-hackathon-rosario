@@ -1,11 +1,6 @@
 import unittest
 
-from rol_b.salida import (
-    EN_VENTANA,
-    MUY_TEMPRANO_MULTA,
-    TARDE_FUERA_TURNO,
-    calcular_salida,
-)
+from rol_b.salida import calcular_salida
 
 
 def entrada(**cambios):
@@ -33,24 +28,24 @@ class TestSalida(unittest.TestCase):
 
     def test_llegada_en_franja(self):
         r = calcular_salida(entrada(hora_salida_probada="2026-11-28T12:45:00-03:00"))
-        self.assertEqual(r["estado_stop"], EN_VENTANA)
-        self.assertIsNone(r["motivo_alerta"])
+        self.assertIsNone(r["estado_stop"])
+        self.assertIn("cruce del anillo", r["motivo_alerta"])
         self.assertEqual(r["rango_llegada"]["desde"], "2026-11-28T14:15:00-03:00")
 
     def test_llegada_anticipada(self):
         r = calcular_salida(entrada(hora_salida_probada="2026-11-28T11:00:00-03:00"))
-        self.assertEqual(r["estado_stop"], MUY_TEMPRANO_MULTA)
+        self.assertIsNone(r["estado_stop"])
         self.assertIn("antes del inicio", r["motivo_alerta"])
 
     def test_llegada_tarde(self):
         r = calcular_salida(entrada(hora_salida_probada="2026-11-28T15:00:00-03:00"))
-        self.assertEqual(r["estado_stop"], TARDE_FUERA_TURNO)
+        self.assertIsNone(r["estado_stop"])
         self.assertIn("después del fin", r["motivo_alerta"])
 
     def test_demora_maxima_la_saca_de_la_franja(self):
         # llega 15:45, con 30 min de demora serían 16:15 > 16:00
         r = calcular_salida(entrada(hora_salida_probada="2026-11-28T14:15:00-03:00"))
-        self.assertEqual(r["estado_stop"], TARDE_FUERA_TURNO)
+        self.assertIsNone(r["estado_stop"])
         self.assertIn("demora máxima", r["motivo_alerta"])
 
     def test_viaje_cruza_medianoche(self):
@@ -64,7 +59,7 @@ class TestSalida(unittest.TestCase):
         self.assertEqual(r["hora_sugerida_salida"], "2026-11-28T21:30:00-03:00")
         self.assertEqual(r["rango_llegada"], {
             "desde": "2026-11-29T00:00:00-03:00", "hasta": "2026-11-29T00:20:00-03:00"})
-        self.assertEqual(r["estado_stop"], EN_VENTANA)
+        self.assertIsNone(r["estado_stop"])
 
     def test_margen_supera_ventana(self):
         r = calcular_salida(entrada(turno_fin="2026-11-28T14:30:00-03:00", margen_demora_min=45))
